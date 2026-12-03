@@ -1,0 +1,42 @@
+/*
+ * チャート図（React Flow）まわりの見た目のうち、Tailwind のクラスでは届かないもの。
+ * React Flow の部品は自分で class を付けられないので、包む要素から子孫を指定する。
+ * （@xyflow/react/dist/style.css と globals.css はレイヤーの外にあるため、ここも外に書いて詳細度で勝つ）
+ */
+
+/* 拡大・縮小などのボタンを指で押せる 44px にする（既定は 26px） */
+.canvas :global(.react-flow__controls) {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow-raised);
+}
+
+.canvas :global(.react-flow__controls-button) {
+  width: 44px;
+  height: 44px;
+  padding: 13px;
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.canvas :global(.react-flow__controls-button svg) {
+  max-width: 18px;
+  max-height: 18px;
+}
+
+/* 手順の一覧から来たとき、見せたいモンスターを少しの間だけ枠で示す */
+.canvas :global(.react-flow__node[data-located='true']) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+/*
+ * 見るだけの図（自動チャート）。
+ * 1本指でなぞったらページをスクロールさせる（図を動かすのは2本指かボタン）。
+ * globals.css が pane と node を touch-action: none にしているので、ここだけ戻す。
+ */
+.viewOnly :global(.react-flow__pane),
+.viewOnly :global(.react-flow__node) {
+  touch-action: pan-x pan-y;
+}

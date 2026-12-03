@@ -574,4 +574,207 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="v6_DQM4一覧同梱_枠ごとのサイズ_2026-12-03" id="arch-v6">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1460" pageHeight="1060">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="ttl" value="配合チャートアプリ 全体アーキテクチャ（v6 2026-12-03 DQM4 一覧を同梱・サイズを枠ごとに）" style="text;html=1;fontSize=16;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="60" y="10" width="1320" height="30" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="U" value="ユーザー（ブラウザ：PC / スマホ）&#10;URLを知っている人のみ利用" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="520" y="60" width="320" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="FE" value="Next.js Webアプリ（Vercel公開済み・検索エンジン非掲載）&#10;配合ツール（10タイトル）＋対戦ノート（DQM4）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="470" y="160" width="420" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="SB" value="チャート保存（ChartStore抽象）&#10;現在: localStorage&#10;未実装: Supabase" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=15;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="145" width="260" height="100" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="BR" value="配合ツールの画面（既存）&#10;図鑑／調べる／シミュレータ／チャート／エディタ&#10;＋タイトル切替" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="80" y="300" width="360" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="ENG" value="配合ルールエンジン（registry.ts）&#10;DQM3方式／位階配合／ジョーカー3方式&#10;＋共通の逆算プランナー" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="80" y="430" width="360" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="TD" value="data/titles/*.json&#10;10タイトル・5,715体" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=15;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="80" y="570" width="360" height="90" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="BN" value="対戦ノートの画面（/battle）&#10;記録する／戦績／構築／データ&#10;チップの S/L ボタンで1枠ごとにサイズを切替" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="620" y="300" width="380" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="BL" value="lib/battle（画面に依存しない純粋関数）&#10;stats.ts 集計・枠計算（L=2枠、名前でまとめる）&#10;store.ts 読込の検証（名前だけの旧形式も読む）&#10;monsters.ts 名前候補・登録が要るかの判定" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="620" y="420" width="380" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="BS" value="localStorage「battle-note-v1」&#10;試合・構築（枠＝名前＋サイズ）&#10;登録モンスター（一覧に無い名前・修正だけ）" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=15;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="620" y="570" width="380" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="JF" value="JSONファイル&#10;書き出し・読み込み（合流）&#10;機種変更・控え用" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="420" width="260" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="D4" value="data/dqm4-monsters.json&#10;DQM4 一覧 506体（12/03時点）&#10;名前・系統・ランク・初期サイズ" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=15;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="570" width="260" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="BLD" value="tools/build-dqm4-monsters.mjs&#10;名前で突き合わせ・番号/系統順/ランク順を検証&#10;系統・ランクの食い違いは停止" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="720" width="260" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="SRC" value="tools/sources/dqm4/*.txt&#10;攻略サイト一覧の書き写し（事実のみ）&#10;AppMedia・game-cap／出典URL・取得日付き" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="860" width="260" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="RPT" value="docs/DQM4モンスター一覧の収集レポート.md&#10;件数・抜け番号・出典間の食い違い" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="620" y="725" width="380" height="70" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="U" target="FE">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="保存・読込" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;startArrow=block;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="FE" target="SB">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.2;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="FE" target="BR">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="554" y="265"/>
+              <mxPoint x="260" y="265"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.8;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="FE" target="BN">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="806" y="265"/>
+              <mxPoint x="810" y="265"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" value="ruleset名で解決" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="BR" target="ENG">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" value="参照" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ENG" target="TD">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" value="記録・集計" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="BN" target="BL">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e8" value="保存・読込" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;startArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="BL" target="BS">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e9" value="書き出し・読み込み" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;startArrow=block;exitX=1;exitY=0.35;entryX=0;entryY=0.5;" edge="1" parent="1" source="BL" target="JF">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e10" value="名前の候補" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;dashed=1;exitX=0;exitY=0.5;entryX=1;entryY=0.75;" edge="1" parent="1" source="D4" target="BL">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1060" y="615"/>
+              <mxPoint x="1060" y="495"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" value="生成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="BLD" target="D4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e12" value="読む" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="SRC" target="BLD">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=0;exitY=0.5;entryX=1;entryY=0.5;" edge="1" parent="1" source="BLD" target="RPT">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="legend" value="凡例：橙=ユーザー操作・ファイル／青=アプリ・UI／灰=決定論ロジック／紫=データ　点線=参照のみ" style="text;html=1;fontSize=12;align=left;" vertex="1" parent="1">
+          <mxGeometry x="60" y="970" width="1320" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="note" value="※v5からの変更：名前の候補を DQM3 の仮データから同梱の DQM4 一覧に差し替え（DQM3 データへの依存を外した）。L はタネで個体ごとに変わるため、サイズを名前ではなく構築・試合の1枠ごとに持つ。一覧と同じ内容は登録しない" style="text;html=1;fontSize=12;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1000" width="1320" height="40" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram name="v7_画面構成とナビ_UI改修_2026-12-03" id="arch-v7">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="760" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v7-title" value="v7 画面構成とナビ（UI 改修・2026-12-03）" style="text;html=1;fontSize=18;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="16" width="700" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-shell-h" value="共通の枠（app/layout.tsx）" style="text;html=1;fontSize=14;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="300" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-skip" value="スキップリンク「本文へ移動」&lt;br&gt;（Tab を押したときだけ見える）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="300" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-header" value="ヘッダー（PC 56px／スマホ 52px・1段）&lt;br&gt;ロゴ・TopNav（640px 以上）&lt;br&gt;作品切替（/battle では「DQM4 専用」の文字）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="184" width="300" height="86" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-main" value="main#main（本文。tabIndex=-1）&lt;br&gt;各画面の題は layout.tsx の metadata" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="300" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-bottom" value="BottomNav（640px 未満・画面下に固定）&lt;br&gt;チャート／図鑑／調べる／シミュ／対戦&lt;br&gt;タッチで入力中は隠す（--bottom-nav-h=0）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="394" width="300" height="86" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-announcer" value="#sr-announcer（role=status）&lt;br&gt;announce() で操作の結果を読み上げ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="520" width="300" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-screens-h" value="画面と行き来（URL に状態を残す）" style="text;html=1;fontSize=14;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="420" y="60" width="400" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-home" value="/ ホーム&lt;br&gt;配合チャート（おすすめ）を先頭に。系統から図鑑へ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="420" y="100" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-list" value="/list 図鑑&lt;br&gt;URL ?q=&amp;amp;f=&amp;amp;r=&lt;br&gt;スマホは絞り込みを折りたたむ&lt;br&gt;カードを押すと「調べる」" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="420" y="300" width="250" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-monster" value="/monster 調べる&lt;br&gt;URL ?m=&lt;br&gt;作り方・使い道&lt;br&gt;「配合チャートを見る」→ /auto" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="740" y="300" width="250" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-auto" value="/auto 配合チャート&lt;br&gt;URL ?target=&lt;br&gt;素材／手順／図（番号は素材に近い順）&lt;br&gt;手順の名前 → 図でその場所・「手順に戻る」" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="300" width="290" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-simulate" value="/simulate シミュレータ&lt;br&gt;URL ?a=&amp;amp;b=&lt;br&gt;生まれる子を押すと「調べる」" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="740" y="500" width="250" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-editor" value="/editor 手動エディタ&lt;br&gt;書きかけを作品ごとに保存&lt;br&gt;（PC のナビとホームから入る）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="500" width="290" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-battle" value="/battle 対戦ノート（DQM4 専用）&lt;br&gt;記録する／戦績／構築／データ&lt;br&gt;記録・構築の書きかけも保存" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1420" y="500" width="300" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-store" value="保存先（サーバーには送らない）&lt;br&gt;URL：絞り込み・選んだモンスター&lt;br&gt;localStorage：作品・表示の選択・&lt;br&gt;チェック・書きかけ・対戦ノート" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1420" y="290" width="300" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-note" value="※v6からの変更（UI 改修）：ヘッダーを1段にし、スマホの主な移動を画面下のタブバーへ。手動エディタはタブバーに入れず PC ナビとホームから。絞り込みや選んだモンスターは URL に残し、戻る・共有で同じ画面になるようにした。操作の結果は #sr-announcer で読み上げる" style="text;html=1;fontSize=12;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="1680" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v7-skip" target="v7-header">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v7-header" target="v7-main">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v7-main" target="v7-bottom">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v7-bottom" target="v7-announcer">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e5" value="系統から ?family=" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.25;exitY=1;entryX=0.3;entryY=0;" edge="1" parent="1" source="v7-home" target="v7-list">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e6" value="?m=" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v7-list" target="v7-monster">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e7" value="?m=" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="v7-simulate" target="v7-monster">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v7-e8" value="?target=" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v7-monster" target="v7-auto">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

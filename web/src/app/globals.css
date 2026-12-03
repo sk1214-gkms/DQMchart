@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+/*
+ * スマホの横向き（背が低く横に長い画面）。下のタブバーをやめてヘッダーにナビを並べる条件。
+ * 縦長のスマホでキーボードが出て見える高さが縮んだときに切り替わらないよう、横長（4:3 より横長）も条件にする
+ */
+@custom-variant landscape-short (@media (max-height: 500px) and (min-aspect-ratio: 4/3));
+
 :root {
   /* サーフェス（背景・面）*/
   --background: #f4f6fb;
@@ -8,10 +14,50 @@
   --muted: #5b6478;
   --border: #dfe3ee;
 
-  /* ブランドカラー（見出し・ヘッダー） */
+  /* ブランドカラー（見出し・ヘッダー）。
+     押せるものの色は --action（紺）に統一する。--brand-500 はスライム系の色と同じなので、
+     操作の色には使わず、飾り（ヒーローのグラデーションなど）に限る */
   --brand-900: #101a3a;
   --brand-700: #1e3a8a;
   --brand-500: #2a78d6;
+  --action: var(--brand-700);
+  --action-hover: var(--brand-900);
+
+  /* 面の段階 */
+  --surface-sunken: #eef1f8;
+  --surface-hover: #f2f5fc;
+  --surface-selected: #e8eefc;
+
+  /* フォーカスリング（キーボード操作で今どこにいるか）。紺の上では白にする */
+  --focus-ring: #1e3a8a;
+
+  /* グラフの棒（1色・中立）と下地 */
+  --chart-bar: #52607a;
+  --chart-track: #e6e9f2;
+
+  /* 無効なボタン（淡い色だと押せそうに見えるので、灰色に固定する） */
+  --disabled-bg: #e6e9f2;
+  --disabled-fg: #7a8396;
+
+  /* 影は3段階。カード／浮いた部品（下部バー・トースト）／重ね表示 */
+  --shadow-card: 0 1px 2px rgb(16 26 58 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(16 26 58 / 0.1);
+  --shadow-overlay: 0 12px 32px rgb(16 26 58 / 0.18);
+
+  /* 固定ヘッダーの高さ（フォーカスした要素がヘッダーの下に隠れないように使う） */
+  --header-h: 56px;
+
+  /*
+   * スマホ（640px 未満）だけ画面下に出るタブバーの高さ（ノッチの余白込み）。
+   * 画面下に固定する部品（対戦ノートの勝ち／負けバー・トーストなど）は bottom: var(--bottom-nav-h) で、この上に置く。
+   */
+  --bottom-nav-h: 0px;
+
+  /*
+   * 本文の中で画面下に固定している部品（対戦ノートの勝ち／負けバーなど）の高さ。
+   * 固定している間だけ、その画面が実際の高さを入れる。Tab で進んだ先がその下に隠れないよう scroll-padding に足す
+   */
+  --sticky-bar-h: 0px;
 
   /* タップ領域の最小サイズ（スマホでの押しやすさの下限） */
   --tap-target: 44px;
@@ -40,11 +86,28 @@
   --family-zombie-bg: #f0eef9;
   --family-demon-bg: #fdeeee;
 
+  /*
+   * 系統色の上に置く図形（アイコン）の色。白だと物質系 2.2・？？？系 2.7・ドラゴン系 2.8 しか
+   * コントラストが取れないため、明るい系統色の上は濃紺にする。
+   * 系統色の上に「文字」は置かない（選択中の表現は淡い背景＋系統色の枠＋✓で示す）。
+   */
+  --family-slime-on: #ffffff;
+  --family-beast-on: #101a3a;
+  --family-dragon-on: #101a3a;
+  --family-material-on: #101a3a;
+  --family-unknown-on: #101a3a;
+  --family-nature-on: #ffffff;
+  --family-zombie-on: #ffffff;
+  --family-demon-on: #101a3a;
+
   /* 状態色（配合の成否など。系統色とは役割を分ける） */
   --status-ok: #157f4d;
   --status-ng: #c92a2a;
   --status-warn: #b45309;
   --status-info: #1c6fb8;
+  --status-ok-bg: #eaf6ef;
+  --status-ng-bg: #fdecec;
+  --status-warn-bg: #fdf4e6;
 }
 
 @theme inline {
@@ -60,12 +123,144 @@
 
 /* MVPはライトテーマ固定（ダークテーマ対応は将来課題） */
 
+@media (max-width: 639.98px) {
+  :root {
+    --header-h: 52px;
+    --bottom-nav-h: calc(56px + env(safe-area-inset-bottom));
+  }
+}
+
+/*
+ * スマホの横向き（高さ 500px 以下で横長）は、上下の帯で画面の 3 割以上を取られる。
+ * 下のタブバーをやめ、ナビはヘッダーの中に並べる（SiteNav・layout.tsx も同じ条件で切り替える）
+ */
+@media (max-width: 639.98px) and (max-height: 500px) and (min-aspect-ratio: 4/3) {
+  :root {
+    --bottom-nav-h: 0px;
+  }
+}
+
+html {
+  /* フォーカスやページ内リンクで移った先が、固定ヘッダー・下部タブバーの裏に隠れないように */
+  scroll-padding-top: calc(var(--header-h) + 12px);
+  scroll-padding-bottom: calc(var(--bottom-nav-h) + var(--sticky-bar-h) + 12px);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   font-family:
     var(--font-geist-sans), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
     "Yu Gothic", Meiryo, system-ui, sans-serif;
+  /* 日本語の行頭禁則を厳しめに（「ー」「っ」などで行が始まらないように） */
+  line-break: strict;
+}
+
+/* 見出しは文節で折り返す（「ドラゴンクエストモンスター／ズ3」のような泣き別れを防ぐ。Chromium 系のみ効く） */
+h1,
+h2,
+h3 {
+  word-break: auto-phrase;
+  text-wrap: balance;
+}
+
+/* ダブルタップでの拡大待ちをなくし、タップの反応を速くする */
+a,
+button,
+select,
+input,
+label,
+summary,
+textarea {
+  touch-action: manipulation;
+}
+
+/* チェックボックス・ラジオは押せるものの色（ブラウザ既定の青にしない） */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--action);
+}
+
+/*
+ * 開閉（details）の印。ブラウザ既定の ▶ は字体によって形や大きさが変わるので、
+ * 全画面で同じ山形（Icon の chevron-right と同じ形）にし、開いたら下向きに回す
+ */
+summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: '';
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.15em;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform 150ms;
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+/* キーボード操作のフォーカスは全画面で同じ見た目にする */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* 紺のヘッダーの上では白いリングにする */
+.on-dark :focus-visible {
+  outline-color: #ffffff;
+}
+
+/* 見えない input を包んだラベル（ファイル選択など）は、ラベル側にリングを出す */
+label:has(> input.sr-only:focus-visible) {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 強制カラー（Windows のハイコントラスト）でも、押している・選んでいる状態が分かるように */
+@media (forced-colors: active) {
+  /* フォーカスの輪（:focus-visible）と見分けられるよう、フォーカス中はこの枠を出さない */
+  [aria-pressed='true']:not(:focus-visible),
+  [aria-selected='true']:not(:focus-visible),
+  [aria-current='page']:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* フォーカスの輪は状態の枠より太く、外側に出す */
+  :focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: 3px;
+  }
+
+  /* 開閉の印は背景色で描いているので、強制カラーでは文字色で塗る */
+  summary::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 @layer components {
@@ -75,40 +270,66 @@ body {
    * ページを自動ズームしてしまい、レイアウトが崩れて見える）。
    */
   .field {
-    @apply w-full rounded-lg border bg-white px-3 text-base transition;
+    @apply w-full rounded-lg border bg-white px-3 text-base;
+    transition-property: border-color, box-shadow;
+    transition-duration: 150ms;
     border-color: var(--border);
     color: var(--foreground);
     min-height: var(--tap-target);
   }
 
+  /* マウスで入力欄を押したときは枠の色だけ変える（キーボードのときは全体共通のリングが出る） */
   .field:focus {
-    @apply outline-none;
-    border-color: var(--brand-500);
-    box-shadow: 0 0 0 3px rgb(42 120 214 / 0.15);
+    border-color: var(--action);
   }
 
-  /* ボタンは .btn と装飾クラスを組み合わせて使う（例: class="btn btn-primary"） */
+  .field:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(30 58 138 / 0.12);
+  }
+
+  /*
+   * ボタンは .btn と装飾クラスを組み合わせて使う（例: class="btn btn-primary"）。
+   * 平塗りに統一する（グラデーションはヘッダーとホームのヒーローだけ）。
+   */
   .btn {
-    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 text-base font-medium transition disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 text-base font-medium;
     min-height: var(--tap-target);
+    transition-property: background-color, border-color, color, box-shadow, transform;
+    transition-duration: 150ms;
+  }
+
+  /* 無効なボタンは灰色に固定する（inline の背景色も上書きする） */
+  .btn:disabled {
+    cursor: not-allowed;
+    background: var(--disabled-bg) !important;
+    border-color: transparent !important;
+    color: var(--disabled-fg) !important;
+    box-shadow: none !important;
+  }
+
+  .btn:not(:disabled):active {
+    transform: translateY(1px);
   }
 
   .btn-primary {
-    @apply text-white shadow-sm;
-    background: linear-gradient(180deg, var(--brand-500), var(--brand-700));
+    @apply text-white;
+    background: var(--action);
+    box-shadow: var(--shadow-card);
   }
 
   .btn-primary:not(:disabled):hover {
-    filter: brightness(1.08);
+    background: var(--action-hover);
   }
 
   .btn-accent {
-    @apply text-white shadow-sm;
-    background: linear-gradient(180deg, #22a06b, #157f4d);
+    @apply text-white;
+    background: var(--status-ok);
+    box-shadow: var(--shadow-card);
   }
 
-  .btn-accent:hover {
-    filter: brightness(1.08);
+  .btn-accent:not(:disabled):hover {
+    background: #0f6a3f;
   }
 
   .btn-outline {
@@ -118,13 +339,122 @@ body {
   }
 
   .btn-outline:not(:disabled):hover {
-    background: #f7f9fd;
+    background: var(--surface-hover);
+    border-color: #c9d0e0;
+  }
+
+  /* 消すなど、取り返しの付きにくい操作 */
+  .btn-danger {
+    @apply border bg-white;
+    border-color: #f0c4c4;
+    color: var(--status-ng);
+  }
+
+  .btn-danger:not(:disabled):hover {
+    background: var(--status-ng-bg);
+    border-color: var(--status-ng);
+  }
+
+  /* 目立たせない操作（文字だけ。押せる範囲は 44px を保つ） */
+  .btn-ghost {
+    color: var(--action);
+  }
+
+  .btn-ghost:not(:disabled):hover {
+    background: var(--surface-hover);
   }
 
   /* カード（情報のまとまり） */
   .card {
-    @apply rounded-xl border bg-white p-4 shadow-sm;
+    @apply rounded-xl border bg-white p-4;
     border-color: var(--border);
+    box-shadow: var(--shadow-card);
+  }
+
+  /*
+   * 小さなラベル（件数・状態など）。文字は 12px 未満にしない。
+   * 種類はこの5つだけ。枠線は付けない（枠線は押せるもの＝ボタン・チップの印なので、ラベルに付けるとボタンに見える）
+   * - .badge       中立：入手方法・件数・回数など
+   * - .badge-info  情報：配合の方法（通常／特殊／4体）・おすすめ など、目を留めてほしい区分
+   * - .badge-ok    成立：作れる・勝ち など
+   * - .badge-ng    不成立：入手不可・配信終了・負け など
+   * - .badge-warn  警告：注意してほしいことだけ（黄は警告専用）
+   */
+  .badge,
+  .badge-info,
+  .badge-ok,
+  .badge-ng,
+  .badge-warn {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold leading-5;
+    background: var(--surface-sunken);
+    color: var(--foreground);
+  }
+
+  .badge-info {
+    background: var(--surface-selected);
+    color: var(--action);
+  }
+
+  .badge-ok {
+    background: var(--status-ok-bg);
+    color: var(--status-ok);
+  }
+
+  .badge-ng {
+    background: var(--status-ng-bg);
+    color: var(--status-ng);
+  }
+
+  .badge-warn {
+    background: var(--status-warn-bg);
+    color: var(--status-warn);
+  }
+
+  /* 見出しの前に付ける丸数字（①②③ の代わり。画面をまたいで同じ見た目にする） */
+  .step-badge {
+    @apply inline-grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-white;
+    background: var(--action);
+  }
+
+  /*
+   * 押して切り替えるチップ（絞り込みなど）。見た目は 36px でも、押せる範囲は 44px にする。
+   * 選択中は淡い背景＋濃い枠＋✓（系統色の上に白文字を置かない）
+   */
+  .chip-toggle {
+    @apply relative inline-flex min-h-9 items-center gap-1 rounded-lg border bg-white px-2.5 text-sm;
+    border-color: var(--border);
+    color: var(--foreground);
+  }
+
+  .chip-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .chip-toggle[aria-pressed='true'] {
+    background: var(--surface-selected);
+    border-color: var(--action);
+    font-weight: 700;
+  }
+
+  /* ✓ は見た目だけ。読み上げでは aria-pressed が「押されている」と伝えるので、代替テキストを空にする */
+  .chip-toggle[aria-pressed='true']::before {
+    content: '✓';
+    content: '✓' / '';
+    font-weight: 700;
+    color: var(--action);
+  }
+
+  /* 本文へ飛ぶリンク（Tab を押したときだけ見える） */
+  .skip-link {
+    @apply fixed left-2 top-2 z-50 -translate-y-24 rounded-lg px-4 py-2 font-bold text-white;
+    background: var(--action);
+  }
+
+  /* Tailwind v4 の -translate-y-* は transform ではなく translate で動かすので、translate を戻す */
+  .skip-link:focus {
+    translate: none;
   }
 
   /* 系統バッジ：アイコン＋系統名（色だけに頼らない） */
@@ -142,6 +472,32 @@ body {
   .rank-text {
     @apply whitespace-nowrap text-xs font-bold tabular-nums;
     color: var(--brand-700);
+  }
+
+  /*
+   * 文の中の名前を押せるようにしたもの（手順の名前 → 図でその場所を見る）。
+   * 行が青いリンクだらけにならないよう、文字色は本文のまま点線の下線だけ付ける。
+   * 押せる範囲は上下に広げる（見た目の行の高さは変えない）
+   */
+  .locate-link {
+    position: relative;
+    text-align: left;
+    border-radius: 4px;
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
+    text-underline-offset: 4px;
+  }
+
+  .locate-link::after {
+    content: '';
+    position: absolute;
+    inset: -6px -4px;
+  }
+
+  .locate-link:hover {
+    color: var(--action);
+    text-decoration-color: var(--action);
   }
 }
 

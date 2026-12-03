@@ -31,6 +31,14 @@ export function familyColor(familyId: string): string {
   return familyColors[familyId] ?? '#5b6478';
 }
 
+/**
+ * 系統色の丸の上に置くアイコンの色。明るい系統色（物質・？？？・ドラゴンなど）の上で
+ * 白だとコントラストが足りないので濃紺にする（値は globals.css の --family-*-on）。
+ */
+export function familyOnColor(familyId: string): string {
+  return familyColors[familyId] ? `var(--family-${familyId}-on)` : '#ffffff';
+}
+
 /** カード背景に使う淡い系統色 */
 export function familyBackground(familyId: string): string {
   return familyBackgrounds[familyId] ?? '#ffffff';
@@ -40,22 +48,29 @@ export function familyName(data: TitleData, familyId: string): string {
   return data.families.find((f) => f.id === familyId)?.name ?? familyId;
 }
 
-/** 系統アイコンを丸チップに載せたもの（一覧の先頭に置く） */
+/**
+ * 系統アイコンを丸チップに載せたもの（一覧の先頭に置く）。
+ * label を渡すと系統名をスクリーンリーダー用の文字で添える（色と形だけで系統を伝えないため）。
+ */
 export function FamilyMark({
   familyId,
   size = 'md',
+  label,
 }: {
   familyId: string;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  /** 系統名（読み上げ用。画面には出さない） */
+  label?: string;
 }) {
-  const box = { sm: 'h-6 w-6', md: 'h-8 w-8', lg: 'h-10 w-10' }[size];
-  const icon = { sm: 'h-3.5 w-3.5', md: 'h-4.5 w-4.5', lg: 'h-6 w-6' }[size];
+  const box = { xs: 'h-5 w-5', sm: 'h-6 w-6', md: 'h-8 w-8', lg: 'h-10 w-10' }[size];
+  const icon = { xs: 'h-3 w-3', sm: 'h-3.5 w-3.5', md: 'h-4.5 w-4.5', lg: 'h-6 w-6' }[size];
   return (
     <span
       className={`family-chip ${box}`}
-      style={{ background: familyColor(familyId), color: '#ffffff' }}
+      style={{ background: familyColor(familyId), color: familyOnColor(familyId) }}
     >
       <FamilyIcon familyId={familyId} className={icon} />
+      {label && <span className="sr-only">{label}</span>}
     </span>
   );
 }
@@ -83,6 +98,10 @@ export function acquisitionLabel(kind: AcquisitionKind | undefined): string {
   return '野生';
 }
 
+/**
+ * 配合以外の入手手段。手段の違いは文字で伝え、色は1つにそろえる（系統色・警告色と紛れないように）。
+ * 配信終了は文字を薄くして、ほかの入手手段より一段下げて見せる（バッジに枠線は付けない。枠線は押せるものの印）。
+ */
 export function AcquisitionBadge({
   kind,
   discontinued,
@@ -90,29 +109,15 @@ export function AcquisitionBadge({
   kind: AcquisitionKind | undefined;
   discontinued?: boolean;
 }) {
-  const styles: Record<string, string> = {
-    wild: 'bg-sky-50 text-sky-800 border-sky-200',
-    egg: 'bg-amber-50 text-amber-800 border-amber-200',
-    event: 'bg-fuchsia-50 text-fuchsia-800 border-fuchsia-200',
-    transfer: 'bg-teal-50 text-teal-800 border-teal-200',
-  };
   if (discontinued) {
     return (
       <span
-        className="inline-flex items-center rounded border border-zinc-300 bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-500"
+        className="badge font-normal text-[var(--muted)]"
         title="配信・通信が終了しているため、今から入手することはできません"
       >
         配信終了
       </span>
     );
   }
-  return (
-    <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] ${
-        styles[kind ?? 'wild']
-      }`}
-    >
-      {acquisitionLabel(kind)}
-    </span>
-  );
+  return <span className="badge font-normal">{acquisitionLabel(kind)}</span>;
 }

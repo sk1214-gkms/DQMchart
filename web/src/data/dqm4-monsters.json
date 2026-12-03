@@ -1,0 +1,3207 @@
+{
+  "note": "攻略サイトから集めた事実（名前・系統・ランク・初期サイズ）だけを持つ。再生成は node tools/build-dqm4-monsters.mjs。直すときは tools/sources/dqm4/ を直す",
+  "collectedAt": "2026-12-03",
+  "sources": [
+    "https://appmedia.jp/dqm4/80385001",
+    "https://appmedia.jp/dqm4/80385025",
+    "https://appmedia.jp/dqm4/80385046",
+    "https://appmedia.jp/dqm4/80613316",
+    "https://appmedia.jp/dqm4/80381482",
+    "https://appmedia.jp/dqm4/80612020",
+    "https://appmedia.jp/dqm4/80612005",
+    "https://appmedia.jp/dqm4/80385091",
+    "https://appmedia.jp/dqm4/80385064",
+    "https://game-cap.com/dqm4/monsters.html"
+  ],
+  "monsters": [
+    {
+      "no": 1,
+      "name": "スライム",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 2,
+      "name": "スライムコロネ",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 3,
+      "name": "スライムタワー",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 4,
+      "name": "スライムつむり",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 5,
+      "name": "スライムツリー",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 6,
+      "name": "タマゴロン",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 7,
+      "name": "パールスライム",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 9,
+      "name": "バブルスライム",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 10,
+      "name": "ホイミスライム",
+      "familyId": "slime",
+      "rank": "G"
+    },
+    {
+      "no": 11,
+      "name": "マンドラ",
+      "familyId": "slime",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 12,
+      "name": "アクアスライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 13,
+      "name": "ジャングラー",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 14,
+      "name": "スノーム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 15,
+      "name": "スライムカルゴ",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 16,
+      "name": "スライムナイト",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 17,
+      "name": "スライムベス",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 18,
+      "name": "たまねぎスライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 19,
+      "name": "ドラゴスライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 20,
+      "name": "トロピカルスライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 21,
+      "name": "ぶちスライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 22,
+      "name": "ボックススライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 23,
+      "name": "マグマスライム",
+      "familyId": "slime",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 24,
+      "name": "エンゼルスライム",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 25,
+      "name": "おにぎりスライム",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 26,
+      "name": "こんぺいとう",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 27,
+      "name": "しびれくらげ",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 28,
+      "name": "ストーンスライム",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 31,
+      "name": "ダークスライム",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 32,
+      "name": "トマトマーレ",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 33,
+      "name": "メタルスライム",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 34,
+      "name": "もりもりスライム",
+      "familyId": "slime",
+      "rank": "E"
+    },
+    {
+      "no": 35,
+      "name": "キングスライム",
+      "familyId": "slime",
+      "rank": "D"
+    },
+    {
+      "no": 36,
+      "name": "スライムファング",
+      "familyId": "slime",
+      "rank": "D"
+    },
+    {
+      "no": 38,
+      "name": "スライムボーグ",
+      "familyId": "slime",
+      "rank": "D"
+    },
+    {
+      "no": 39,
+      "name": "スラッピー",
+      "familyId": "slime",
+      "rank": "D"
+    },
+    {
+      "no": 41,
+      "name": "つららスライム",
+      "familyId": "slime",
+      "rank": "D"
+    },
+    {
+      "no": 44,
+      "name": "もりもりベス",
+      "familyId": "slime",
+      "rank": "D"
+    },
+    {
+      "no": 45,
+      "name": "コロネホワイト",
+      "familyId": "slime",
+      "rank": "C"
+    },
+    {
+      "no": 48,
+      "name": "ダークキング",
+      "familyId": "slime",
+      "rank": "C"
+    },
+    {
+      "no": 50,
+      "name": "はぐれメタル",
+      "familyId": "slime",
+      "rank": "C"
+    },
+    {
+      "no": 53,
+      "name": "ぶちスライムベス",
+      "familyId": "slime",
+      "rank": "C"
+    },
+    {
+      "no": 54,
+      "name": "ベホマスライム",
+      "familyId": "slime",
+      "rank": "C"
+    },
+    {
+      "no": 55,
+      "name": "キングジョーカー",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 56,
+      "name": "クリスタルスライム",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 57,
+      "name": "コスモキャンディ",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 58,
+      "name": "スライムジェネラル",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 59,
+      "name": "スライムベホマズン",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 60,
+      "name": "タールキング",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 61,
+      "name": "だんごスライム",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 62,
+      "name": "ふうらいスライム",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 63,
+      "name": "メタルキング",
+      "familyId": "slime",
+      "rank": "B"
+    },
+    {
+      "no": 64,
+      "name": "ゴールデンスライム",
+      "familyId": "slime",
+      "rank": "A"
+    },
+    {
+      "no": 65,
+      "name": "ゴッドライダー",
+      "familyId": "slime",
+      "rank": "A"
+    },
+    {
+      "no": 66,
+      "name": "スライムエンペラー",
+      "familyId": "slime",
+      "rank": "A"
+    },
+    {
+      "no": 67,
+      "name": "マスタースライム",
+      "familyId": "slime",
+      "rank": "A"
+    },
+    {
+      "no": 68,
+      "name": "グランスライム",
+      "familyId": "slime",
+      "rank": "S"
+    },
+    {
+      "no": 69,
+      "name": "いっかく竜",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 70,
+      "name": "いばらドラゴン",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 71,
+      "name": "コドラ",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 73,
+      "name": "ドラゴンキッズ",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 74,
+      "name": "はなまきドラゴ",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 76,
+      "name": "フェアリードラゴン",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 77,
+      "name": "プテラノドン",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "L"
+    },
+    {
+      "no": 79,
+      "name": "アイアンタートル",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 80,
+      "name": "ウィングスネーク",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 81,
+      "name": "ギャオース",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 82,
+      "name": "クロコマーチ",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 83,
+      "name": "スカイドラゴン",
+      "familyId": "dragon",
+      "rank": "F"
+    },
+    {
+      "no": 84,
+      "name": "スマイルリザード",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 85,
+      "name": "ダッシュラン",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 86,
+      "name": "デンデン竜",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 87,
+      "name": "毒つぼドラゴン",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "L"
+    },
+    {
+      "no": 89,
+      "name": "アイスコンドル",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 90,
+      "name": "ガメゴン",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 91,
+      "name": "ギガントヒルズ",
+      "familyId": "dragon",
+      "rank": "E",
+      "initialSize": "L"
+    },
+    {
+      "no": 92,
+      "name": "ソードドラゴン",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 93,
+      "name": "デンタザウルス",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 94,
+      "name": "ドラゴン",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 95,
+      "name": "ドラゴンマッド",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 97,
+      "name": "リザードマン",
+      "familyId": "dragon",
+      "rank": "E"
+    },
+    {
+      "no": 98,
+      "name": "アックスドラゴン",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 99,
+      "name": "かればなドラゴ",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 100,
+      "name": "しんかいりゅう",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 101,
+      "name": "スノードラゴン",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 102,
+      "name": "せつげんりゅう",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 105,
+      "name": "ヘルダイバー",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 106,
+      "name": "メタルドラゴン",
+      "familyId": "dragon",
+      "rank": "D"
+    },
+    {
+      "no": 108,
+      "name": "アルゴングレート",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 109,
+      "name": "ガメゴンロード",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 110,
+      "name": "キングリザード",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 111,
+      "name": "コアトル",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 112,
+      "name": "サバクくじら",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 113,
+      "name": "シャンタク",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 115,
+      "name": "ボスガルム",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 116,
+      "name": "ボボンガー",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 117,
+      "name": "りゅうはかせ",
+      "familyId": "dragon",
+      "rank": "C"
+    },
+    {
+      "no": 118,
+      "name": "ウルフドラゴン",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 119,
+      "name": "オーシャンクロー",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 120,
+      "name": "ギガントドラゴン",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 121,
+      "name": "グレイトドラゴン",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 122,
+      "name": "シュプリンガー",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 123,
+      "name": "ハデスナイト",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 124,
+      "name": "バトルレックス",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 125,
+      "name": "ブラックドラゴン",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 126,
+      "name": "やまたのおろち",
+      "familyId": "dragon",
+      "rank": "B"
+    },
+    {
+      "no": 127,
+      "name": "アンドレアル",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 128,
+      "name": "エンゼルゴン",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 129,
+      "name": "キングヒドラ",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 130,
+      "name": "邪竜軍王ガリンガ",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 131,
+      "name": "ダースドラゴン",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 132,
+      "name": "覇海軍王ジャコラ",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 133,
+      "name": "はくりゅうおう",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 134,
+      "name": "魔戦士ルギウス",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 135,
+      "name": "メカバーン",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 136,
+      "name": "りゅうおう",
+      "familyId": "dragon",
+      "rank": "A"
+    },
+    {
+      "no": 137,
+      "name": "イブール",
+      "familyId": "dragon",
+      "rank": "S"
+    },
+    {
+      "no": 138,
+      "name": "グレイナル",
+      "familyId": "dragon",
+      "rank": "S"
+    },
+    {
+      "no": 139,
+      "name": "じげんりゅう",
+      "familyId": "dragon",
+      "rank": "S"
+    },
+    {
+      "no": 140,
+      "name": "闇竜バルボロス",
+      "familyId": "dragon",
+      "rank": "S"
+    },
+    {
+      "no": 141,
+      "name": "竜王",
+      "familyId": "dragon",
+      "rank": "S"
+    },
+    {
+      "no": 142,
+      "name": "しんりゅう",
+      "familyId": "dragon",
+      "rank": "X"
+    },
+    {
+      "no": 143,
+      "name": "竜神王",
+      "familyId": "dragon",
+      "rank": "X"
+    },
+    {
+      "no": 144,
+      "name": "おおがらす",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 145,
+      "name": "おおにわとり",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 146,
+      "name": "オニオーン",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 150,
+      "name": "ズッキーニャ",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 153,
+      "name": "はなカワセミ",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 154,
+      "name": "ピッキー",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 155,
+      "name": "プチアーノン",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 156,
+      "name": "フロッガー",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 157,
+      "name": "あおバチ騎兵",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 158,
+      "name": "あばれうしどり",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 159,
+      "name": "おおさそり",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 160,
+      "name": "オクトリーチ",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 162,
+      "name": "かまいたち",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 163,
+      "name": "キラーコーン",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 164,
+      "name": "ぐんたいガニ",
+      "familyId": "nature",
+      "rank": "F"
+    },
+    {
+      "no": 167,
+      "name": "どんぐりベビー",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 168,
+      "name": "もみじこぞう",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 169,
+      "name": "アサシンクロー",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 170,
+      "name": "イルカちょうちん",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 173,
+      "name": "ガルーダ",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 174,
+      "name": "キメラ",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 175,
+      "name": "たけのここぞう",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 176,
+      "name": "タコメット",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 177,
+      "name": "ダックカイト",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 178,
+      "name": "とつげきうお",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 179,
+      "name": "ビーンファイター",
+      "familyId": "nature",
+      "rank": "E"
+    },
+    {
+      "no": 180,
+      "name": "うずしおキング",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 181,
+      "name": "エビルアップル",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 182,
+      "name": "枯れころがし",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 186,
+      "name": "ダンジョンえび",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 187,
+      "name": "ビーライダー",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 188,
+      "name": "ひとくいそう",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 189,
+      "name": "ファンキーバード",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 190,
+      "name": "むつでエビ",
+      "familyId": "nature",
+      "rank": "D"
+    },
+    {
+      "no": 192,
+      "name": "さそりアーマー",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": 193,
+      "name": "じごくのたまねぎ",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": 194,
+      "name": "だいおうガマ",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": 195,
+      "name": "ダンスニードル",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": 198,
+      "name": "ブラックベジター",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": 201,
+      "name": "ヘルコンドル",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": 203,
+      "name": "アラクラトロ",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 204,
+      "name": "エンバービート",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 205,
+      "name": "荒野シュリンプ",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 206,
+      "name": "スターキメラ",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 207,
+      "name": "だいおうイカ",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 208,
+      "name": "デスコピオン",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 209,
+      "name": "ニードルフィン",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 210,
+      "name": "ひくいどり",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 211,
+      "name": "ホエールマージ",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 212,
+      "name": "ホークブリザード",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 213,
+      "name": "マダムコーン",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 214,
+      "name": "マンイーター",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 215,
+      "name": "ロックちょう",
+      "familyId": "nature",
+      "rank": "B"
+    },
+    {
+      "no": 216,
+      "name": "クラーゴン",
+      "familyId": "nature",
+      "rank": "A"
+    },
+    {
+      "no": 217,
+      "name": "神獣カシャル",
+      "familyId": "nature",
+      "rank": "A"
+    },
+    {
+      "no": 218,
+      "name": "ほうおう",
+      "familyId": "nature",
+      "rank": "A"
+    },
+    {
+      "no": 219,
+      "name": "メタルスコーピオン",
+      "familyId": "nature",
+      "rank": "A"
+    },
+    {
+      "no": 220,
+      "name": "ローズバトラー",
+      "familyId": "nature",
+      "rank": "A"
+    },
+    {
+      "no": 221,
+      "name": "にじくじゃく",
+      "familyId": "nature",
+      "rank": "S"
+    },
+    {
+      "no": 222,
+      "name": "ロイヤルブルーム",
+      "familyId": "nature",
+      "rank": "S"
+    },
+    {
+      "no": 225,
+      "name": "いっかくうさぎ",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 226,
+      "name": "おおきづち",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 227,
+      "name": "おおねずみ",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 228,
+      "name": "くびながイタチ",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 229,
+      "name": "しましまキャット",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 231,
+      "name": "ファーラット",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 232,
+      "name": "ベビーパンサー",
+      "familyId": "beast",
+      "rank": "G"
+    },
+    {
+      "no": 233,
+      "name": "メソコボルト",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 234,
+      "name": "ももんじゃ",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 235,
+      "name": "ワンワンダック",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 237,
+      "name": "イエティ",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 238,
+      "name": "オーク",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 239,
+      "name": "キャットフライ",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 242,
+      "name": "ソルジャーブル",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 244,
+      "name": "とらおとこ",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 245,
+      "name": "ぬすっとウサギ",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 246,
+      "name": "ポンポコだぬき",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 247,
+      "name": "ゆめにゅうどう",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 249,
+      "name": "オコボルト",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 250,
+      "name": "かくとうパンサー",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 251,
+      "name": "グリズリー",
+      "familyId": "beast",
+      "rank": "E",
+      "initialSize": "L"
+    },
+    {
+      "no": 252,
+      "name": "シャドウベビー",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 253,
+      "name": "ダックスビル",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 255,
+      "name": "ねこまどう",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 257,
+      "name": "ブラウニー",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 258,
+      "name": "プリズニャン",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 259,
+      "name": "モコモコじゅう",
+      "familyId": "beast",
+      "rank": "E"
+    },
+    {
+      "no": 260,
+      "name": "あらくれチャッピー",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 261,
+      "name": "ウイングタイガー",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 263,
+      "name": "ガスミンク",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 264,
+      "name": "キラーパンサー",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 265,
+      "name": "グレンデル",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 266,
+      "name": "ケンタラウス",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 268,
+      "name": "放浪パンダ",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 270,
+      "name": "ユニコーン",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 271,
+      "name": "よるのていおう",
+      "familyId": "beast",
+      "rank": "D"
+    },
+    {
+      "no": 272,
+      "name": "アームライオン",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 274,
+      "name": "オヤカタきづち",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 275,
+      "name": "ギガントモンキー",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 276,
+      "name": "キラーピッケル",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 277,
+      "name": "くろももじゃ",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 278,
+      "name": "ごわごわコットン",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 281,
+      "name": "ビッグももんじゃ",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 282,
+      "name": "マムー",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 283,
+      "name": "ムーンフェイス",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 284,
+      "name": "ライオンヘッド",
+      "familyId": "beast",
+      "rank": "C"
+    },
+    {
+      "no": 285,
+      "name": "ゲリュオン",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 286,
+      "name": "ゴンズ",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 287,
+      "name": "シャドウパンサー",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 288,
+      "name": "ジャミ",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 289,
+      "name": "ドン・モグーラ",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 290,
+      "name": "パオーム",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 291,
+      "name": "バッファロン",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 292,
+      "name": "プオーン",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 293,
+      "name": "モヒカント",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 294,
+      "name": "れんごく天馬",
+      "familyId": "beast",
+      "rank": "B"
+    },
+    {
+      "no": 295,
+      "name": "カイザーマムー",
+      "familyId": "beast",
+      "rank": "A"
+    },
+    {
+      "no": 296,
+      "name": "キャット・リベリオ",
+      "familyId": "beast",
+      "rank": "A"
+    },
+    {
+      "no": 297,
+      "name": "キングレオ",
+      "familyId": "beast",
+      "rank": "A"
+    },
+    {
+      "no": 298,
+      "name": "黒竜丸",
+      "familyId": "beast",
+      "rank": "A"
+    },
+    {
+      "no": 299,
+      "name": "心眼たぬき",
+      "familyId": "beast",
+      "rank": "A"
+    },
+    {
+      "no": 300,
+      "name": "魔犬レオパルド",
+      "familyId": "beast",
+      "rank": "A"
+    },
+    {
+      "no": 301,
+      "name": "ブオーン",
+      "familyId": "beast",
+      "rank": "S"
+    },
+    {
+      "no": 302,
+      "name": "ももいろキング",
+      "familyId": "beast",
+      "rank": "S"
+    },
+    {
+      "no": 303,
+      "name": "からくりエッグ",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 304,
+      "name": "ギズモ",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 305,
+      "name": "くみひもこぞう",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 306,
+      "name": "たけやりへい",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 307,
+      "name": "とげぼうず",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 308,
+      "name": "ドロザラー",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 309,
+      "name": "どろにんぎょう",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 310,
+      "name": "フォンデュ",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 312,
+      "name": "メタッピー",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 313,
+      "name": "ランタンこぞう",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 314,
+      "name": "あくまのツボ",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 315,
+      "name": "あばれこまいぬ",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 316,
+      "name": "ゴールドマン",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "L"
+    },
+    {
+      "no": 318,
+      "name": "ドラムゴート",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 320,
+      "name": "ドロヌーバ",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 321,
+      "name": "ビッグモアイ",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 322,
+      "name": "ひとくいサーベル",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 323,
+      "name": "ひとくいばこ",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 324,
+      "name": "ミステリドール",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 325,
+      "name": "メタルハンター",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 326,
+      "name": "おどるほうせき",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 327,
+      "name": "ガチャコッコ",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 328,
+      "name": "クリオネオン",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 330,
+      "name": "シールドオーガ",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 331,
+      "name": "デビルアーマー",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 332,
+      "name": "とうろうへい",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 333,
+      "name": "ばくだんいわ",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 336,
+      "name": "フロストギズモ",
+      "familyId": "material",
+      "rank": "E"
+    },
+    {
+      "no": 337,
+      "name": "いどまじん",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 338,
+      "name": "うごくせきぞう",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 340,
+      "name": "シーゴーレム",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 341,
+      "name": "ストーンマン",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 342,
+      "name": "デビルスノー",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 343,
+      "name": "ひょうがまじん",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 344,
+      "name": "ふくぶくろ",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 345,
+      "name": "ブリザード",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 347,
+      "name": "ようがんまじん",
+      "familyId": "material",
+      "rank": "D"
+    },
+    {
+      "no": 349,
+      "name": "こうてつまじん",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 350,
+      "name": "スロットマジーン",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 351,
+      "name": "ツボック",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 352,
+      "name": "ブラッドミスト",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 353,
+      "name": "ブリザードマン",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 354,
+      "name": "プロトキラー",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 355,
+      "name": "ほのおのせんし",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 357,
+      "name": "ミミック",
+      "familyId": "material",
+      "rank": "C"
+    },
+    {
+      "no": 359,
+      "name": "イビルオニキス",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 360,
+      "name": "キラーマシン",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 361,
+      "name": "くもの大王",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 362,
+      "name": "グレイトボンバー",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 363,
+      "name": "ゴールデンゴーレム",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 364,
+      "name": "ゴーレム",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 365,
+      "name": "サタンメイル",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 366,
+      "name": "ジェリーマン",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 368,
+      "name": "デスホール",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 369,
+      "name": "てんのもんばん",
+      "familyId": "material",
+      "rank": "B"
+    },
+    {
+      "no": 370,
+      "name": "キラーマシン2",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 371,
+      "name": "サージタウス",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 372,
+      "name": "デスマシーン",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 373,
+      "name": "鉄鬼軍王キラゴルド",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 374,
+      "name": "ドラゴンマシン",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 375,
+      "name": "ゆきのじょおう",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 376,
+      "name": "Sキラーマシン",
+      "familyId": "material",
+      "rank": "A"
+    },
+    {
+      "no": 377,
+      "name": "キラーマジンガ",
+      "familyId": "material",
+      "rank": "S"
+    },
+    {
+      "no": 378,
+      "name": "ダーククリスタル",
+      "familyId": "material",
+      "rank": "S"
+    },
+    {
+      "no": 379,
+      "name": "ケイローン",
+      "familyId": "material",
+      "rank": "X"
+    },
+    {
+      "no": 380,
+      "name": "おおめだま",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 381,
+      "name": "グレムリン",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 383,
+      "name": "ドラキー",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 384,
+      "name": "ドルイド",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 385,
+      "name": "ベビーサタン",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 386,
+      "name": "メーダ",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 387,
+      "name": "モーモン",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 388,
+      "name": "リップス",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 389,
+      "name": "リリパット",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 390,
+      "name": "インプ",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 391,
+      "name": "くらやみハーピー",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 392,
+      "name": "シーメーダ",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 394,
+      "name": "デザートデーモン",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 395,
+      "name": "はりつきあくま",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 396,
+      "name": "びっくりサタン",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 397,
+      "name": "マーマン",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 398,
+      "name": "まほうつかい",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 399,
+      "name": "ランドセーラー",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 401,
+      "name": "エンプーサ",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 402,
+      "name": "オーガー",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 403,
+      "name": "きめんどうし",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 405,
+      "name": "デーモンレスラー",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 406,
+      "name": "どくやずきん",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 408,
+      "name": "まほうじじい",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 409,
+      "name": "ミニデーモン",
+      "familyId": "demon",
+      "rank": "E"
+    },
+    {
+      "no": 410,
+      "name": "サイレス",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 411,
+      "name": "シャドーサタン",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 413,
+      "name": "シルバーデビル",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 414,
+      "name": "ブチュチュンパ",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 415,
+      "name": "ヘルビースト",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 416,
+      "name": "ボストロール",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 417,
+      "name": "マッスルガード",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 418,
+      "name": "メッサーラ",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 419,
+      "name": "よろいのきし",
+      "familyId": "demon",
+      "rank": "D"
+    },
+    {
+      "no": 420,
+      "name": "アンクルホーン",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 421,
+      "name": "エビルマスター",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 423,
+      "name": "ずしおうまる",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 424,
+      "name": "タイムマスター",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 427,
+      "name": "ネーレウス",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 428,
+      "name": "バエジェンヌ",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 429,
+      "name": "ブラッドレディ",
+      "familyId": "demon",
+      "rank": "C"
+    },
+    {
+      "no": 432,
+      "name": "アークデーモン",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 433,
+      "name": "アークマージ",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 434,
+      "name": "あくましんかん",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 435,
+      "name": "おにこんぼう",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 436,
+      "name": "ギガンテス",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 437,
+      "name": "コスモファントム",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 438,
+      "name": "セルゲイナス",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 439,
+      "name": "ニセたいこう",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 440,
+      "name": "バルバロッサ",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 441,
+      "name": "メガトンケイル",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 442,
+      "name": "ライオネック",
+      "familyId": "demon",
+      "rank": "B"
+    },
+    {
+      "no": 443,
+      "name": "アトラス",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 444,
+      "name": "ギガデーモン",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 445,
+      "name": "ギュメイ将軍",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 446,
+      "name": "グラコス",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 447,
+      "name": "ゲモン",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 448,
+      "name": "ゲルニック将軍",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 449,
+      "name": "ゴレオン将軍",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 450,
+      "name": "しにがみのきし",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 451,
+      "name": "バズズ",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 452,
+      "name": "ベリアル",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 453,
+      "name": "ヘルバトラー",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 454,
+      "name": "ほうらい大王",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 455,
+      "name": "妖魔軍王ブギー",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 456,
+      "name": "レヴナント",
+      "familyId": "demon",
+      "rank": "A"
+    },
+    {
+      "no": 457,
+      "name": "エビルプリースト",
+      "familyId": "demon",
+      "rank": "S"
+    },
+    {
+      "no": 458,
+      "name": "邪神の子",
+      "familyId": "demon",
+      "rank": "S"
+    },
+    {
+      "no": 460,
+      "name": "おばけキノコ",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 461,
+      "name": "おばけキャンドル",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 462,
+      "name": "がいこつ",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 463,
+      "name": "きりかぶおばけ",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 464,
+      "name": "ゴースト",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 465,
+      "name": "スキッパー",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 467,
+      "name": "ナイトウイプス",
+      "familyId": "zombie",
+      "rank": "G"
+    },
+    {
+      "no": 469,
+      "name": "メラゴースト",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": 470,
+      "name": "おばけヒトデ",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 472,
+      "name": "さまようよろい",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 473,
+      "name": "シャドー",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 474,
+      "name": "スカルライダー",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 475,
+      "name": "ふゆうじゅ",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 476,
+      "name": "マドハンド",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 477,
+      "name": "ミイラおとこ",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 478,
+      "name": "むくろカサゴ",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 480,
+      "name": "わかめ王子",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": 482,
+      "name": "しりょうのきし",
+      "familyId": "zombie",
+      "rank": "E"
+    },
+    {
+      "no": 483,
+      "name": "じんめんじゅ",
+      "familyId": "zombie",
+      "rank": "E",
+      "initialSize": "L"
+    },
+    {
+      "no": 484,
+      "name": "スカルサーペント",
+      "familyId": "zombie",
+      "rank": "E"
+    },
+    {
+      "no": 488,
+      "name": "のろいのマスク",
+      "familyId": "zombie",
+      "rank": "E"
+    },
+    {
+      "no": 490,
+      "name": "マタンゴ",
+      "familyId": "zombie",
+      "rank": "E"
+    },
+    {
+      "no": 492,
+      "name": "メイデンドール",
+      "familyId": "zombie",
+      "rank": "E"
+    },
+    {
+      "no": 493,
+      "name": "悪鬼丸",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 495,
+      "name": "エビルスピリッツ",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 496,
+      "name": "がいこつけんし",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 498,
+      "name": "タタリ御前",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 499,
+      "name": "デッドエンペラー",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 500,
+      "name": "ドクロイド",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 501,
+      "name": "ドラゴンゾンビ",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 502,
+      "name": "ナイトウォーカー",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 503,
+      "name": "ボーンナイト",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 504,
+      "name": "ほねリーダー",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 505,
+      "name": "ポムポムボム",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 506,
+      "name": "むくろむしゃ",
+      "familyId": "zombie",
+      "rank": "D"
+    },
+    {
+      "no": 507,
+      "name": "キラーアーマー",
+      "familyId": "zombie",
+      "rank": "C"
+    },
+    {
+      "no": 510,
+      "name": "ソイソルジャー",
+      "familyId": "zombie",
+      "rank": "C"
+    },
+    {
+      "no": 512,
+      "name": "デュラハーン",
+      "familyId": "zombie",
+      "rank": "C"
+    },
+    {
+      "no": 514,
+      "name": "ナイトリッチ",
+      "familyId": "zombie",
+      "rank": "C"
+    },
+    {
+      "no": 515,
+      "name": "やみよの暴霊",
+      "familyId": "zombie",
+      "rank": "C"
+    },
+    {
+      "no": 516,
+      "name": "黄泉のほのお",
+      "familyId": "zombie",
+      "rank": "C"
+    },
+    {
+      "no": 518,
+      "name": "おやぶんゴースト",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 520,
+      "name": "しにがみきぞく",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 521,
+      "name": "スカルドン",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 522,
+      "name": "デュラハンナイト",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 523,
+      "name": "フーラズーラ",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 524,
+      "name": "フェイスボール",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 525,
+      "name": "まおうのつかい",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 526,
+      "name": "メルトア",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 527,
+      "name": "ゆうれいせんちょう",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 528,
+      "name": "ワイトキング",
+      "familyId": "zombie",
+      "rank": "B"
+    },
+    {
+      "no": 529,
+      "name": "屍騎軍王ゾルデ",
+      "familyId": "zombie",
+      "rank": "A"
+    },
+    {
+      "no": 530,
+      "name": "ナイトキング",
+      "familyId": "zombie",
+      "rank": "A"
+    },
+    {
+      "no": 531,
+      "name": "ヘルクラッシャー",
+      "familyId": "zombie",
+      "rank": "A"
+    },
+    {
+      "no": 532,
+      "name": "まおうのかげ",
+      "familyId": "zombie",
+      "rank": "A"
+    },
+    {
+      "no": 533,
+      "name": "ミリエラ",
+      "familyId": "zombie",
+      "rank": "A"
+    },
+    {
+      "no": 534,
+      "name": "バラモスゾンビ",
+      "familyId": "zombie",
+      "rank": "S"
+    },
+    {
+      "no": 535,
+      "name": "ザイル",
+      "familyId": "unknown",
+      "rank": "D"
+    },
+    {
+      "no": 536,
+      "name": "カンダタ",
+      "familyId": "unknown",
+      "rank": "C"
+    },
+    {
+      "no": 537,
+      "name": "カカロン",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 538,
+      "name": "クシャラミ",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 539,
+      "name": "グルゴーマ",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 540,
+      "name": "ドメディ",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 541,
+      "name": "バラモス",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 542,
+      "name": "バルバルー",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 543,
+      "name": "リーズレット",
+      "familyId": "unknown",
+      "rank": "A"
+    },
+    {
+      "no": 544,
+      "name": "暗黒神ラプソーン",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 545,
+      "name": "オルゴ・デミーラ",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 546,
+      "name": "凶座長グルゴーマ",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 547,
+      "name": "ゲマ",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 548,
+      "name": "シドー",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 549,
+      "name": "邪黒鳥テペル",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 550,
+      "name": "守護者ラズバーン",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 551,
+      "name": "聖鳥エルロ",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 552,
+      "name": "聖鳥テペル",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 553,
+      "name": "大魔王ウルノーガ",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 554,
+      "name": "堕天使エルギオス",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 555,
+      "name": "デスタムーア",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 556,
+      "name": "デスピサロ",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 557,
+      "name": "ドルマゲス",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 558,
+      "name": "ハーゴン",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 559,
+      "name": "ぴぴぼう",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 560,
+      "name": "魔軍司令ホメロス",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 561,
+      "name": "ミルドラース",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 562,
+      "name": "ムドー",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 563,
+      "name": "冥獣王ネルゲル",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 564,
+      "name": "ランディオル大帝",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 565,
+      "name": "わたぼう",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 566,
+      "name": "ワルぼう",
+      "familyId": "unknown",
+      "rank": "S"
+    },
+    {
+      "no": 567,
+      "name": "エスターク",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": 568,
+      "name": "神さま",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": 569,
+      "name": "邪神ニズゼルファ",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": 570,
+      "name": "真邪黒鳥テペル",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": 571,
+      "name": "ゾーマ",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": 572,
+      "name": "ダークドレアム",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": 573,
+      "name": "ラーミア",
+      "familyId": "unknown",
+      "rank": "X"
+    },
+    {
+      "no": null,
+      "name": "はねスライム",
+      "familyId": "slime",
+      "rank": "G"
+    },
+    {
+      "no": null,
+      "name": "とさかへび",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ピクシードラゴン",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ポイズンリザード",
+      "familyId": "dragon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "フーセンドラゴン",
+      "familyId": "dragon",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "カバシラー",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "キャタピラー",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "くしざしツインズ",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "テールイーター",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ナスビナーラ",
+      "familyId": "nature",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ガップリン",
+      "familyId": "nature",
+      "rank": "F"
+    },
+    {
+      "no": null,
+      "name": "サボテンボール",
+      "familyId": "nature",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "チンチロむし",
+      "familyId": "nature",
+      "rank": "F"
+    },
+    {
+      "no": null,
+      "name": "クリオドラゴ",
+      "familyId": "nature",
+      "rank": "C"
+    },
+    {
+      "no": null,
+      "name": "アントベア",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "いたずらもぐら",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ビッグハット",
+      "familyId": "beast",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "アカリリス",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "さんぞくウルフ",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "スカルガルー",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ちゅうまじゅう",
+      "familyId": "beast",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ベビークラウド",
+      "familyId": "material",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "スモーク",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "トルトリーナ",
+      "familyId": "material",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "デビルパイン",
+      "familyId": "demon",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ジャンボドラキー",
+      "familyId": "demon",
+      "rank": "F",
+      "initialSize": "L"
+    },
+    {
+      "no": null,
+      "name": "アニマルゾンビ",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ドロル",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "ホイップゴースト",
+      "familyId": "zombie",
+      "rank": "G",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "くさった死体",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    },
+    {
+      "no": null,
+      "name": "やみしばり",
+      "familyId": "zombie",
+      "rank": "F",
+      "initialSize": "S"
+    }
+  ]
+}

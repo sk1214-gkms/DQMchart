@@ -3,12 +3,20 @@
 // 使い方:
 //   npm run dev        （別のターミナルで起動しておく）
 //   npm run verify
+//   node tools/verify-app.mjs http://localhost:3100   （調べる先を引数で変える。環境変数 BASE でもよい）
 //
 // Playwrightのブラウザは社内プロキシの証明書で落とせないので、
 // Windowsに入っているEdgeを channel: 'msedge' で使う。
+import { readdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
-const BASE = process.env.BASE ?? 'http://localhost:3000';
+// 作品は表示名ではなく id で選ぶ（ヘッダーの切替は「DQM3」のような短い名前を出すため）
+const TITLES_DIR = new URL('../src/data/titles/', import.meta.url);
+const TITLE_IDS = Object.fromEntries(
+  readdirSync(TITLES_DIR).map((f) => [JSON.parse(readFileSync(new URL(f, TITLES_DIR), 'utf8')).name, f.replace('.json', '')]),
+);
+
+const BASE = process.argv[2] ?? process.env.BASE ?? 'http://localhost:3000';
 const browser = await chromium.launch({ channel: 'msedge' });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 
@@ -22,18 +30,24 @@ page.on('console', (m) => {
 async function chart(title, monster) {
   await page.goto(`${BASE}/auto`, { waitUntil: 'networkidle' });
   const selects = page.locator('select');
-  await selects.nth(0).selectOption({ label: title });
+  await page.locator('select[aria-label="対象タイトル"]').selectOption(TITLE_IDS[title]);
   await page.waitForTimeout(250);
 
   let target = null;
   const n = await selects.count();
   for (let i = 0; i < n; i++) {
-    if ((await selects.nth(i).innerHTML()).includes('選択してください')) {
+    // 目標の選択欄（空の選択肢「一覧から選ぶ」を持つ select）
+    if ((await selects.nth(i).innerHTML()).includes('一覧から選ぶ')) {
       target = selects.nth(i);
       break;
     }
   }
   if (!target) return { why: '目標モンスターの選択欄が見つからない' };
+  // 一覧の select は、入力欄の横の「一覧」ボタン（aria-controls で一覧の欄を指す）を押すと出る
+  if (!(await target.isVisible())) {
+    const panelId = await target.evaluate((el) => el.closest('[id$="-panel"]')?.id ?? '');
+    if (panelId) await page.locator(`[aria-controls="${panelId}"]`).click();
+  }
 
   const options = await target.locator('option').allTextContents();
   const hit = options.find((o) => o.startsWith(`${monster}（`));
@@ -41,9 +55,19 @@ async function chart(title, monster) {
 
   const started = Date.now();
   await target.selectOption({ label: hit });
-  await page
-    .waitForFunction(() => /配合|入手/.test(document.body.innerText.slice(1500)), { timeout: 60000 })
-    .catch(() => {});
+  // 結果の見出しか、手順を出せなかったときの文が出るまで待つ
+  // （以前は本文の長さで見ていたが、一覧の select がたたまれて本文が短くなり、毎回時間切れまで待っていた）
+  const done = await page
+    .waitForFunction(
+      () =>
+        Boolean(document.getElementById('result-heading')) ||
+        /見つかりませんでした|入手することができません|たどり着けない/.test(document.body.innerText),
+      null,
+      { timeout: 60000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+  if (!done) return { why: '60秒待っても結果が出ない' };
   await page.waitForTimeout(300);
   const text = await page.evaluate(() => {
     const el = document.querySelector('.card + div, p.rounded-lg');

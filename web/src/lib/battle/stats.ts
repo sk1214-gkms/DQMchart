@@ -1,6 +1,11 @@
 // 対戦記録の集計。画面に依存しない純粋な関数だけを置く。
-import type { MatchRecord, MonsterEntry, Party } from './types';
+import type { MatchRecord, MonsterSize, Party, Slot } from './types';
 import { PARTY_SLOTS } from './types';
+
+/** 1試合の相手の名前（重複なし）。集計はサイズを区別せず種族で数える */
+function opponentNames(m: MatchRecord): string[] {
+  return Array.from(new Set(m.opponents.map((o) => o.name)));
+}
 
 export interface WinLoss {
   total: number;
@@ -64,7 +69,7 @@ export interface OpponentStat extends WinLoss {
 export function opponentStats(matches: MatchRecord[]): OpponentStat[] {
   const byName = new Map<string, MatchRecord[]>();
   for (const m of matches) {
-    for (const name of new Set(m.opponents)) {
+    for (const name of opponentNames(m)) {
       const list = byName.get(name) ?? [];
       list.push(m);
       byName.set(name, list);
@@ -118,7 +123,7 @@ export interface PairStat {
 export function pairStats(matches: MatchRecord[], minCount = 2): PairStat[] {
   const counts = new Map<string, PairStat>();
   for (const m of matches) {
-    const names = Array.from(new Set(m.opponents)).sort((x, y) => x.localeCompare(y, 'ja'));
+    const names = opponentNames(m).sort((x, y) => x.localeCompare(y, 'ja'));
     for (let i = 0; i < names.length; i++) {
       for (let j = i + 1; j < names.length; j++) {
         const key = `${names[i]}\u0000${names[j]}`;
@@ -150,31 +155,171 @@ export function lossTagStats(matches: MatchRecord[]): TagStat[] {
   );
 }
 
-/** 最近当たった相手（新しい順・重複なし）。記録のときワンタップで選べるようにする */
-export function recentOpponents(matches: MatchRecord[], limit = 12): string[] {
-  const seen: string[] = [];
-  const sorted = [...matches].sort((a, b) => b.playedAt.localeCompare(a.playedAt));
-  for (const m of sorted) {
-    for (const name of m.opponents) {
-      if (!seen.includes(name)) seen.push(name);
-      if (seen.length >= limit) return seen;
+const newestFirst = (matches: MatchRecord[]) =>
+  [...matches].sort((a, b) => b.playedAt.localeCompare(a.playedAt));
+
+/**
+ * 最近当たった相手（新しい順・重複なし）と、最後に当たったときのサイズ。
+ * 記録のときワンタップで選べるようにする。タネで L にした個体はまた L で出てくることが多いので、
+ * 一覧の初期サイズではなく前回のサイズで足す。
+ */
+export function recentOpponents(matches: MatchRecord[], limit = 12): Slot[] {
+  const seen = new Map<string, Slot>();
+  for (const m of newestFirst(matches)) {
+    for (const { name, size } of m.opponents) {
+      if (!seen.has(name)) seen.set(name, { name, size });
+      if (seen.size >= limit) return Array.from(seen.values());
     }
   }
-  return seen;
+  return Array.from(seen.values());
 }
+
+export interface HeadToHead extends WinLoss {
+  /** いちばん最近の負けに付けた理由（タグを「・」でつないだもの。無ければメモ）。無ければ null */
+  lastLossReason: string | null;
+}
+
+/** その相手が出た試合での自分の戦績と、前回その相手に負けたときの理由 */
+export function headToHead(matches: MatchRecord[], name: string): HeadToHead {
+  const list = matches.filter((m) => m.opponents.some((o) => o.name === name));
+  const lastLoss = newestFirst(list).find((m) => m.result === 'lose');
+  const reason = lastLoss ? lastLoss.tags.join('・') || lastLoss.memo.trim() : '';
+  return { ...winLoss(list), lastLossReason: reason || null };
+}
+
+/** その相手が出た試合（新しい順）。戦績の相手の行から、そのときの理由・メモを見返すため */
+export function matchesWith(matches: MatchRecord[], name: string): MatchRecord[] {
+  return newestFirst(matches.filter((m) => m.opponents.some((o) => o.name === name)));
+}
+
+/**
+ * 記録した相手のサイズ（名前 → サイズ）。戦績では一覧の初期サイズではなく、実際に当たったときのサイズを出す。
+ * 試合ごとに違うときは多いほう、同じ回数なら最後に当たったときのサイズ。
+ */
+export function recordedSizes(matches: MatchRecord[]): Map<string, MonsterSize> {
+  const acc = new Map<string, { L: number; S: number; latest: string; last: MonsterSize }>();
+  for (const m of matches) {
+    for (const { name, size } of m.opponents) {
+      const cur = acc.get(name) ?? { L: 0, S: 0, latest: '', last: size };
+      cur[size] += 1;
+      if (m.playedAt >= cur.latest) {
+        cur.latest = m.playedAt;
+        cur.last = size;
+      }
+      acc.set(name, cur);
+    }
+  }
+  return new Map(
+    Array.from(acc, ([name, c]) => [name, c.L > c.S ? 'L' : c.S > c.L ? 'S' : c.last] as const),
+  );
+}
+
+export interface GroupStat {
+  /** 名前の順に並べた相手（サイズはその組み合わせを最後に見た試合のもの） */
+  members: Slot[];
+  count: number;
+}
+
+/**
+ * 何度も見た相手の組み合わせ（記録のときワンタップで丸ごと入れるため）。pairStats の延長で、
+ * 2体の組み合わせに加えて、試合の相手全体（3体以上）の組み合わせも数える。
+ * 大きい組み合わせと同じ回数しか出ていない小さな組み合わせは、大きい方に含まれるので出さない。
+ * 回数の多い順、同じ回数なら体数の多い順。
+ */
+export function frequentGroups(matches: MatchRecord[], minCount = 2): GroupStat[] {
+  type Acc = { names: string[]; count: number; latest: string; sizes: Map<string, MonsterSize> };
+  const acc = new Map<string, Acc>();
+  for (const m of matches) {
+    const names = opponentNames(m).sort((x, y) => x.localeCompare(y, 'ja'));
+    const groups: string[][] = names.length >= 2 ? [names] : [];
+    if (names.length > 2) {
+      for (let i = 0; i < names.length; i++) {
+        for (let j = i + 1; j < names.length; j++) groups.push([names[i], names[j]]);
+      }
+    }
+    for (const g of groups) {
+      const key = g.join('\u0000');
+      const cur = acc.get(key) ?? { names: g, count: 0, latest: '', sizes: new Map() };
+      cur.count += 1;
+      if (m.playedAt >= cur.latest) {
+        cur.latest = m.playedAt;
+        for (const n of g) cur.sizes.set(n, m.opponents.find((o) => o.name === n)?.size ?? 'S');
+      }
+      acc.set(key, cur);
+    }
+  }
+  const kept = Array.from(acc.values()).filter((g) => g.count >= minCount);
+  const covered = (small: Acc) =>
+    kept.some(
+      (big) =>
+        big.names.length > small.names.length &&
+        big.count === small.count &&
+        small.names.every((n) => big.names.includes(n)),
+    );
+  return kept
+    .filter((g) => !covered(g))
+    .sort(
+      (x, y) =>
+        y.count - x.count ||
+        y.names.length - x.names.length ||
+        x.names.join('').localeCompare(y.names.join(''), 'ja'),
+    )
+    .map((g) => ({
+      members: g.names.map((name) => ({ name, size: g.sizes.get(name) ?? 'S' })),
+      count: g.count,
+    }));
+}
+
+/**
+ * 戦績で見る期間。保存してある値が今は無い期間（記録を消した月など）なら今のシーズンにする。
+ * now は ISO 文字列（テストで日時を固定できるように引数で受ける）。
+ */
+export function resolveSeason(stored: string, matches: MatchRecord[], now: string): string {
+  const current = seasonOf(now);
+  if (stored === 'all') return 'all';
+  if (stored && (stored === current || listSeasons(matches).includes(stored))) return stored;
+  return current;
+}
+
+/** 今より前で記録のあるいちばん新しいシーズン（月初に「先月を見る」ため）。無ければ null */
+export function latestPastSeason(matches: MatchRecord[], now: string): string | null {
+  const current = seasonOf(now);
+  return listSeasons(matches).find((s) => s < current) ?? null;
+}
+
+/** since より後に遊んだ試合の数（書き出してから増えた記録の数） */
+export function countSince(matches: MatchRecord[], since: string): number {
+  const t = new Date(since).getTime();
+  return matches.filter((m) => new Date(m.playedAt).getTime() > t).length;
+}
+
+/** 端末の暦で何日前か（同じ日なら 0） */
+export function daysAgo(iso: string, now: string): number {
+  const day = (s: string) => {
+    const d = new Date(s);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  return Math.round((day(now) - day(iso)) / 86_400_000);
+}
+
+const slotCost = (size: MonsterSize) => (size === 'L' ? 2 : 1);
 
 /** パーティが使う枠数（L サイズは2枠） */
-export function slotsUsed(members: string[], dict: Record<string, MonsterEntry>): number {
-  return members.reduce((sum, name) => sum + (dict[name]?.size === 'L' ? 2 : 1), 0);
+export function slotsUsed(slots: Slot[]): number {
+  return slots.reduce((sum, s) => sum + slotCost(s.size), 0);
 }
 
-/** あと1体足せるか（足すモンスターのサイズ込みで4枠に収まるか） */
-export function canAddMember(
-  members: string[],
-  name: string,
-  dict: Record<string, MonsterEntry>,
-): boolean {
-  return slotsUsed([...members, name], dict) <= PARTY_SLOTS;
+/** このサイズのモンスターをあと1体足せるか（4枠に収まるか） */
+export function canAddMember(slots: Slot[], size: MonsterSize): boolean {
+  return slotsUsed(slots) + slotCost(size) <= PARTY_SLOTS;
+}
+
+/** index の枠のサイズを切り替えた結果。4枠を超えるなら null */
+export function toggleSlotSize(slots: Slot[], index: number): Slot[] | null {
+  const next = slots.map((s, i) =>
+    i === index ? { ...s, size: (s.size === 'L' ? 'S' : 'L') as MonsterSize } : s,
+  );
+  return slotsUsed(next) <= PARTY_SLOTS ? next : null;
 }
 
 export function formatRate(rate: number | null): string {

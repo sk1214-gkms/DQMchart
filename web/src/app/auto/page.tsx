@@ -1,383 +1,45 @@
 'use client';
-// 自動チャート生成: 目標モンスターから配合ツリーを逆算してReact Flowで描画
-import { useCallback, useMemo, useState } from 'react';
-import { Background, Controls, ReactFlow, ReactFlowProvider } from '@xyflow/react';
-import type { Edge } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import { nodeTypes } from '@/components/MonsterNode';
-import type { MonsterFlowNode } from '@/components/MonsterNode';
-import { ChartImageButton } from '@/components/ChartImageButton';
-import { edgeDefaults } from '@/components/edgeStyle';
-import { MonsterPicker } from '@/components/MonsterPicker';
+// 配合チャート（自動生成）: 目標モンスターから配合ツリーを逆算し、手順・素材・図で見せる。
+//
+// 速さのための分け方:
+// - 計算（どう作るか・どこに並べるか）は目標などが変わったときだけ。図の向きは座標の付け直しだけにする
+// - 目標を選んだ直後は「計算中…」の骨組みを先に出し、計算はそのあとで行う（useDeferredValue）
+// - 見ていない表示（図・番号順の一覧）は描かない
+//
+// 目標を選んだら選択欄（名前・系統ランク・一覧の3段）は「目標：○○［変更する］」の1行に畳む。
+// 開いたままだとスマホでは手順の先頭が最初の画面に入らないため。
 import {
-  AcquisitionBadge,
-  FamilyMark,
-  RankText,
-  acquisitionLabel,
-  familyBackground,
-  familyColor,
-  familyName,
-} from '@/components/MonsterBadges';
-import { OrientationToggle, useOrientation } from '@/components/Orientation';
-import type { Orientation } from '@/components/Orientation';
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useSearchParams } from 'next/navigation';
+import { ReactFlowProvider } from '@xyflow/react';
+import { MonsterPicker } from '@/components/MonsterPicker';
+import { FamilyMark, RankText, acquisitionLabel, familyName } from '@/components/MonsterBadges';
+import { useOrientation } from '@/components/Orientation';
 import { useTitleData } from '@/components/TitleProvider';
+import { CopyTreeButton, PlanTree } from '@/components/PlanTree';
+import type { PlanResolver, TreeChecklist } from '@/components/PlanTree';
+import { Segmented } from '@/components/chart/Segmented';
+import { MOBILE_QUERY, useMediaQuery } from '@/components/chart/useMediaQuery';
+import { useChecklist } from '@/components/chart/storage';
 import { getRuleset } from '@/lib/engine/registry';
-import { findParentAlternatives } from '@/lib/engine/alternatives';
 import { explainUnreachable } from '@/lib/engine/blockers';
-import { PlanTree } from '@/components/PlanTree';
 import { useStoredValue } from '@/lib/useStoredValue';
-import type {
-  BreedingMethod,
-  BreedingPlan,
-  BreedingRuleset,
-  Monster,
-  TitleData,
-} from '@/lib/engine/types';
+import { announce } from '@/lib/announce';
+import type { Monster, TitleData } from '@/lib/engine/types';
+import { buildGraph, cachedPlanByBreeding, countBreedings, layoutGraph } from './flow';
+import type { BreedStep } from './flow';
+import { ChartView, autoLegend } from './ChartView';
+import { MaterialsList } from './MaterialsList';
+import { StepList } from './StepList';
 
-/** 配合手順の1ステップ。表示時に相方の代替候補を出せるよう構造で持つ */
-type BreedStep = {
-  childId: string;
-  childName: string;
-  parents: Array<{ id: string; name: string }>;
-  method: BreedingMethod;
-};
-
-// 縦向きは葉が横に並び深さが縦方向、横向きはその逆になる
-const GAPS: Record<Orientation, { across: number; depth: number }> = {
-  vertical: { across: 200, depth: 150 },
-  horizontal: { across: 96, depth: 260 },
-};
-
-/** 並び位置と深さを、向きに応じた実際の座標に変換する */
-function toPosition(across: number, depth: number, orientation: Orientation) {
-  const gap = GAPS[orientation];
-  return orientation === 'vertical'
-    ? { x: across * gap.across, y: -depth * gap.depth }
-    : { x: -depth * gap.depth, y: across * gap.across };
-}
-
-/** 図のノードに入れる説明。長すぎるとノードが横に伸びて隣と重なるので短く切る */
-function shortHow(text: string): string {
-  const head = text.split(/[／/。]/)[0].trim() || text.trim();
-  return head.length > 24 ? `${head.slice(0, 24)}…` : head;
-}
-
-function methodLabel(method: BreedingMethod): string {
-  if (method === 'special') return '特殊配合';
-  if (method === 'quad') return '4体配合';
-  return '通常配合';
-}
-
-/**
- * 配合ツリーをフロー図の形にする。
- *
- * 同じモンスターは1つのノードにまとめる。手順の中で何度も出てくるモンスターを
- * そのたびに描くと、図が実際の倍以上に横に広がって1つ1つが読めなくなる
- * （マジェスドレアムは285個のノードになるが、実際のモンスターは133種しかない）。
- * まとめたぶん「何体必要か」は数で示す。
- */
-function buildFlow(
-  plan: BreedingPlan,
-  data: TitleData,
-  orientation: Orientation,
-  opts: { engine: BreedingRuleset; expanded: Set<string>; expandAll: boolean },
-) {
-  /** モンスターごとの置き場所。depthは根からの最長距離（親が必ず手前に来るように） */
-  type Slot = {
-    plan: BreedingPlan;
-    depth: number;
-    uses: number;
-    order: number;
-  };
-  const slots = new Map<string, Slot>();
-  const leaves: Monster[] = []; // 実際に集める必要のあるモンスター（必要数だけ重複して入れる）
-  const steps: BreedStep[] = [];
-  let order = 0;
-
-  // まず「どのモンスターを、どの親から作るか」だけを集める。深さはあとで決める。
-  // モンスターをまとめると、別のルート経由で行き先が戻ってくる（循環する）ことがあり、
-  // 見つけながら深さを押し下げていくと再帰が止まらなくなるため。
-  const visit = (p: BreedingPlan, ancestors: Set<string>) => {
-    // 直接入手できるモンスターでも、配合で作る手順を開いていればそちらを展開する
-    let target = p;
-    const openHere = opts.expandAll || opts.expanded.has(p.monster.id);
-    if (p.kind === 'wild' && !ancestors.has(p.monster.id) && openHere) {
-      const sub = opts.engine.planByBreeding(p.monster.id, data);
-      if (sub) target = sub;
-    }
-
-    const id = target.monster.id;
-    const found = slots.get(id);
-    if (found) {
-      found.uses += 1;
-      if (target.kind !== 'breed') leaves.push(target.monster);
-      return;
-    }
-
-    slots.set(id, { plan: target, depth: 0, uses: 1, order: order++ });
-    if (target.kind !== 'breed') {
-      leaves.push(target.monster);
-      return;
-    }
-    const next = new Set([...ancestors, id]);
-    target.parents.forEach((x) => visit(x, next));
-    steps.push({
-      childId: target.monster.id,
-      childName: target.monster.name,
-      parents: target.parents.map((x) => ({ id: x.monster.id, name: x.monster.name })),
-      method: target.method,
-    });
-  };
-  visit(plan, new Set());
-
-  // 深さは「根からの最長距離」。親は必ず子より奥に置く。
-  //
-  // モンスターをまとめると、別ルート経由で先祖に戻る辺（逆流）ができることがある。
-  // それを含めて最長距離を出すと深さがいくらでも伸びてしまうので、
-  // まず根からたどって逆流する辺を外し、残った並び順で一度だけ押し下げる。
-  const childrenOf = (slot: Slot): string[] =>
-    slot.plan.kind === 'breed' ? slot.plan.parents.map((x) => x.monster.id) : [];
-  const stepOf = (slot: Slot) =>
-    slot.plan.kind === 'breed' && slot.plan.method === 'quad' ? 2 : 1;
-
-  const rootId = plan.monster.id;
-  const onStack = new Set<string>();
-  const done = new Set<string>();
-  const orderedIds: string[] = []; // 帰りがけ順。逆にすると親が後に来る並びになる
-  const backEdges = new Set<string>();
-  const sortStack: Array<{ id: string; next: number }> = [{ id: rootId, next: 0 }];
-  onStack.add(rootId);
-  while (sortStack.length) {
-    const top = sortStack[sortStack.length - 1];
-    const slot = slots.get(top.id);
-    const kids = slot ? childrenOf(slot) : [];
-    if (top.next < kids.length) {
-      const kid = kids[top.next++];
-      if (onStack.has(kid)) {
-        backEdges.add(`${top.id}>${kid}`); // 先祖に戻る辺。深さの計算には使わない
-      } else if (!done.has(kid) && slots.has(kid)) {
-        onStack.add(kid);
-        sortStack.push({ id: kid, next: 0 });
-      }
-      continue;
-    }
-    sortStack.pop();
-    onStack.delete(top.id);
-    done.add(top.id);
-    orderedIds.push(top.id);
-  }
-  for (const id of orderedIds.reverse()) {
-    const slot = slots.get(id);
-    if (!slot) continue;
-    const step = stepOf(slot);
-    for (const kid of childrenOf(slot)) {
-      if (backEdges.has(`${id}>${kid}`)) continue;
-      const p = slots.get(kid);
-      if (p && p.depth < slot.depth + step) p.depth = slot.depth + step;
-    }
-  }
-
-  // 4体配合は祖父母4体と子の間に「この2体の子」を2つ挟む。
-  // これも場所を取るので、モンスターと一緒に並べないと重なってしまう。
-  type Item = { key: string; depth: number; order: number };
-  const items: Item[] = [...slots.values()].map((s) => ({
-    key: s.plan.monster.id,
-    depth: s.depth,
-    order: s.order,
-  }));
-  const midKeys = new Map<string, [string, string]>(); // 子のID → 中間ノード2つのキー
-  for (const slot of slots.values()) {
-    if (slot.plan.kind !== 'breed' || slot.plan.method !== 'quad') continue;
-    if (slot.plan.parents.length !== 4) continue;
-    const pairs: Array<[string, string]> = [
-      [slot.plan.parents[0].monster.id, slot.plan.parents[1].monster.id],
-      [slot.plan.parents[2].monster.id, slot.plan.parents[3].monster.id],
-    ];
-    const keys = pairs.map(([a, b], i) => {
-      const key = `mid-${slot.plan.monster.id}-${i}`;
-      // 祖父母2体の間に来るように並び順を決める
-      const oa = slots.get(a)?.order ?? slot.order;
-      const ob = slots.get(b)?.order ?? slot.order;
-      items.push({ key, depth: slot.depth + 1, order: (oa + ob) / 2 });
-      return key;
-    });
-    midKeys.set(slot.plan.monster.id, [keys[0], keys[1]]);
-  }
-
-  // 深さごとに横一列に並べる。並び順は最初に出てきた順にして、近い関係が隣に来るようにする
-  const byDepth = new Map<number, Item[]>();
-  for (const item of items) {
-    const list = byDepth.get(item.depth);
-    if (list) list.push(item);
-    else byDepth.set(item.depth, [item]);
-  }
-  const widest = Math.max(...[...byDepth.values()].map((v) => v.length));
-  const across = new Map<string, number>();
-  for (const list of byDepth.values()) {
-    list.sort((a, b) => a.order - b.order);
-    const offset = (widest - list.length) / 2; // 各段を中央そろえにする
-    list.forEach((item, i) => across.set(item.key, offset + i));
-  }
-
-  const nodes: MonsterFlowNode[] = [];
-  const edges: Edge[] = [];
-  const nodeIdOf = new Map<string, string>();
-  for (const slot of slots.values()) {
-    const m = slot.plan.monster;
-    const id = `m-${m.id}`;
-    nodeIdOf.set(m.id, id);
-    const bred = slot.plan.kind === 'breed' ? slot.plan : null;
-    const breed = bred !== null;
-    const canExpand =
-      !breed &&
-      !opts.expandAll &&
-      opts.engine.planByBreeding(m.id, data) !== null &&
-      !opts.expanded.has(m.id);
-    const isExpandedHere =
-      breed && !opts.expandAll && m.obtainable === true && opts.expanded.has(m.id);
-    const how = bred
-      ? `${methodLabel(bred.method)}で作る`
-      : shortHow(m.acquisitionDetail ?? `${acquisitionLabel(m.acquisition)}で入手`);
-    const hint = canExpand
-      ? '\n▶ 押すと配合で作る手順を表示'
-      : isExpandedHere
-        ? '\n▼ 押すと直接入手に戻す'
-        : '';
-    nodes.push({
-      id,
-      type: 'monster',
-      position: toPosition(across.get(m.id) ?? 0, slot.depth, orientation),
-      data: {
-        monsterId: m.id,
-        label: slot.uses > 1 ? `${m.name} ×${slot.uses}` : m.name,
-        sub: `${m.rank}ランク・${familyName(data, m.familyId)}\n${how}${hint}`,
-        familyColor: familyColor(m.familyId),
-        orientation,
-        expandable: canExpand || isExpandedHere,
-        status: breed ? 'ok' : 'wild',
-      },
-    });
-  }
-
-  // 親 → 子 の線を張る。4体配合だけは「この2体の子」を挟む
-  for (const slot of slots.values()) {
-    if (slot.plan.kind !== 'breed') continue;
-    const childId = nodeIdOf.get(slot.plan.monster.id) as string;
-    const parents = slot.plan.parents.map((x) => nodeIdOf.get(x.monster.id) as string);
-    let incoming = parents;
-    const mids = midKeys.get(slot.plan.monster.id);
-    if (mids && parents.length === 4) {
-      incoming = [
-        [parents[0], parents[1]],
-        [parents[2], parents[3]],
-      ].map((pair, i) => {
-        const midId = mids[i];
-        nodes.push({
-          id: midId,
-          type: 'monster',
-          position: toPosition(across.get(midId) ?? 0, slot.depth + 1, orientation),
-          data: { label: '（この2体の子）', sub: '種族は自由', orientation, status: 'warn' },
-        });
-        for (const gp of new Set(pair)) {
-          edges.push({ id: `e-${gp}-${midId}`, source: gp, target: midId, ...edgeDefaults });
-        }
-        return midId;
-      });
-    }
-    // 同じモンスターを2体使う配合（ピサロナイト×ピサロナイトなど）はノードをまとめた結果
-    // 同じ線が2本になるので1本にする。必要な数はノードの「×N」で分かる
-    for (const parent of new Set(incoming)) {
-      edges.push({ id: `e-${parent}-${childId}`, source: parent, target: childId, ...edgeDefaults });
-    }
-  }
-
-  // 手順は素材に近いほうから並べたいので、積んだ順を逆にする
-  steps.reverse();
-  return { nodes, edges, leaves, steps };
-}
-
-/**
- * 配合手順の1行。
- * 位階配合は条件さえ合えば相方を選べるので、「○○系の位階△△以下」のように
- * 条件で示し、具体的な候補は折りたたんで見られるようにする。
- */
-function BreedStepLine({
-  step,
-  data,
-  engine,
-}: {
-  step: BreedStep;
-  data: TitleData;
-  engine: BreedingRuleset;
-}) {
-  // 4体配合や特殊配合は組み合わせが決まっているので、そのまま名前で出す
-  const fixedRecipe = step.method !== 'normal' || step.parents.length !== 2;
-
-  const alternatives = useMemo(() => {
-    if (fixedRecipe) return null;
-    // 片方を固定したとき、もう片方に使えるモンスターを調べる
-    const [a, b] = step.parents;
-    const forB = findParentAlternatives(engine, data, step.childId, a.id);
-    const forA = findParentAlternatives(engine, data, step.childId, b.id);
-    // 選択肢が多いほうを「条件」として示すと分かりやすい
-    return forB.candidates.length >= forA.candidates.length
-      ? { fixed: a, flexible: forB }
-      : { fixed: b, flexible: forA };
-  }, [fixedRecipe, step, data, engine]);
-
-  if (step.method === 'quad') {
-    return (
-      <span>
-        {step.parents.map((p) => p.name).join(' × ')} の4体を祖父母にして2回配合し、その子同士を配合
-        → <span className="font-semibold">{step.childName}</span>（4体配合）
-      </span>
-    );
-  }
-
-  const flexible = alternatives?.flexible;
-  const canSummarize = flexible && flexible.candidates.length > 1 && flexible.summary;
-
-  return (
-    <span>
-      {canSummarize ? (
-        <>
-          {alternatives.fixed.name} ×{' '}
-          <span className="rounded bg-[#eef3fd] px-1.5 text-[var(--brand-700)]">
-            {flexible.summary}
-          </span>
-        </>
-      ) : (
-        step.parents.map((p) => p.name).join(' × ')
-      )}
-      {' → '}
-      <span className="font-semibold">{step.childName}</span>（{methodLabel(step.method)}）
-      {canSummarize && (
-        <details className="mt-0.5">
-          <summary className="cursor-pointer text-xs text-[var(--muted)]">
-            使えるモンスター{flexible.candidates.length}種を見る
-          </summary>
-          <div className="mt-1 flex flex-wrap gap-1">
-            {flexible.candidates.map((m) => (
-              <span
-                key={m.id}
-                className="rounded border px-1.5 py-0.5 text-[11px]"
-                style={{
-                  background: familyBackground(m.familyId),
-                  borderColor: familyColor(m.familyId),
-                }}
-              >
-                {m.name}
-                {m.tier !== undefined && (
-                  <span className="ml-1 text-[var(--muted)]">位階{m.tier}</span>
-                )}
-              </span>
-            ))}
-          </div>
-        </details>
-      )}
-    </span>
-  );
-}
+type ResultView = 'steps' | 'materials' | 'chart';
 
 /** 画像保存はReactFlowの状態を参照するため、ページ全体をProviderで包む */
 export default function AutoPage() {
@@ -388,6 +50,29 @@ export default function AutoPage() {
   );
 }
 
+/**
+ * `/auto?target=<モンスターID>` で開かれたら、その目標を選ぶ（保存してある前回の目標より優先）。
+ * 一度反映したら URL からは外す（そのあと別の目標を選んでも、再読み込みで戻らないように）。
+ */
+function TargetFromUrl({
+  data,
+  onTarget,
+}: {
+  data: TitleData;
+  onTarget: (id: string, valid: boolean) => void;
+}) {
+  const params = useSearchParams();
+  const target = params.get('target');
+  useEffect(() => {
+    if (!target) return;
+    onTarget(target, data.monsters.some((m) => m.id === target));
+    const url = new URL(window.location.href);
+    url.searchParams.delete('target');
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [target, data, onTarget]);
+  return null;
+}
+
 function AutoPageContent() {
   const data = useTitleData();
   // 選んだモンスターは保存する。スマホでタブが破棄されても選び直しにならないように
@@ -395,28 +80,20 @@ function AutoPageContent() {
     `haigou-auto-target-${data.id}`,
     useCallback((v: string) => data.monsters.some((m) => m.id === v), [data]),
   );
+  const [urlNotice, setUrlNotice] = useState('');
 
   const [orientation, setOrientation] = useOrientation();
   // 直接入手できるモンスターでも配合ルートを見たいときに切り替える
   const [forceBreeding, setForceBreeding] = useState(false);
-
-  const engine = useMemo(() => getRuleset(data.ruleset), [data.ruleset]);
-
-  /** 目標が直接入手できる場合でも、配合で作る方法があるか */
-  const breedingPlan = useMemo(
-    () => (targetId ? engine.planByBreeding(targetId, data) : null),
-    [engine, data, targetId],
-  );
-
-  // 葉ノードを押して配合手順を開いたモンスター
+  // 図や素材の一覧で「配合で作る手順を開く」を押したモンスター
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // 配合手順の見せ方（ツリー＝親子関係が分かる／順番＝上から順に作業できる）
+  // 配合手順の見せ方（ツリー＝親子関係が分かる／番号順＝上から順に作業できる）
   // 表示形式は覚えておく。既定を変えると「前の表示が無くなった」と見えてしまうため
   const [storedStepView, setStepView] = useStoredValue(
     'haigou-step-view',
     useCallback((v: string) => v === 'tree' || v === 'list', []),
   );
-  const stepView = storedStepView || 'tree';
+  const stepView = storedStepView === 'list' ? 'list' : 'tree';
   // 配合で作れる素材も全部さかのぼるか。
   // 切ると「入手できるところ」で止まり、入れるとスカウトなどでしか
   // 手に入らないモンスターまで下がる
@@ -426,297 +103,663 @@ function AutoPageContent() {
   );
   const expandAll = storedExpandAll === 'on';
 
-  const result = useMemo(() => {
-    if (!targetId) return null;
-    const direct = engine.plan(targetId, data);
-    const plan = forceBreeding && breedingPlan ? breedingPlan : direct;
-    if (!plan) return { plan: null, flow: null };
-    return {
-      plan,
-      flow: buildFlow(plan, data, orientation, { engine, expanded, expandAll }),
-    };
-  }, [engine, data, targetId, orientation, forceBreeding, breedingPlan, expanded, expandAll]);
+  // 結果の見せ方（手順／素材／図）。スマホは手順から、パソコンは図から見せる
+  const mobile = useMediaQuery(MOBILE_QUERY);
+  const [storedView, setView] = useStoredValue(
+    'haigou-auto-view',
+    useCallback((v: string) => v === 'steps' || v === 'materials' || v === 'chart', []),
+  );
+  const view: ResultView = (storedView as ResultView) || (mobile ? 'steps' : 'chart');
 
-  const toggleExpand = useCallback((_: unknown, node: MonsterFlowNode) => {
-    if (!node.data.expandable || !node.data.monsterId) return;
-    const id = node.data.monsterId;
+  // 手順の一覧で名前を押したら、図に切り替えてそのモンスターを見せる。
+  // 図からは「手順に戻る」で、押した行へ戻れるようにする（長い一覧の頭からやり直さなくて済むように）
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const [backTo, setBackTo] = useState<string | null>(null);
+  const returnRow = useRef<string | null>(null);
+  const clearOpenAt = useCallback(() => setOpenAt(null), []);
+  const changeView = (v: ResultView) => {
+    setBackTo(null);
+    setView(v);
+  };
+  const showInChart = (monsterId: string) => {
+    setOpenAt(`m-${monsterId}`);
+    setBackTo(monsterId);
+    setView('chart');
+    const name = data.monsters.find((m) => m.id === monsterId)?.name;
+    if (name) announce(`図で${name}の場所を表示しました`);
+  };
+  const backToSteps = () => {
+    returnRow.current = backTo;
+    setBackTo(null);
+    setView('steps');
+  };
+  useEffect(() => {
+    const id = returnRow.current;
+    if (view !== 'steps' || !id) return;
+    returnRow.current = null;
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-locate="${CSS.escape(id)}"]`);
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus({ preventScroll: true });
+    });
+  }, [view]);
+
+  // ---- 重い計算は、入力を遅らせて（先に「計算中…」を出してから）行う ----
+  const input = useMemo(
+    () => ({ data, targetId, forceBreeding, expanded, expandAll }),
+    [data, targetId, forceBreeding, expanded, expandAll],
+  );
+  const deferred = useDeferredValue(input);
+  const pending = deferred !== input;
+  const targetPending = deferred.targetId !== targetId || deferred.data !== data;
+  const dData = deferred.data;
+  const engine = useMemo(() => getRuleset(dData.ruleset), [dData.ruleset]);
+
+  /** 目標が直接入手できる場合でも、配合で作る方法があるか */
+  const breedingPlan = useMemo(
+    () => (deferred.targetId ? cachedPlanByBreeding(engine, dData, deferred.targetId) : null),
+    [engine, dData, deferred.targetId],
+  );
+
+  const plan = useMemo(() => {
+    if (!deferred.targetId) return null;
+    const direct = engine.plan(deferred.targetId, dData);
+    return deferred.forceBreeding && breedingPlan ? breedingPlan : direct;
+  }, [engine, dData, deferred.targetId, deferred.forceBreeding, breedingPlan]);
+
+  // 図の開閉ボタン。押したノードへ図を寄せるために、どれを押したかも覚える
+  const [locate, setLocate] = useState<{ nodeId: string; seq: number } | null>(null);
+  const pendingFocus = useRef<string | null>(null);
+  const toggleExpand = useCallback((monsterId: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(monsterId)) next.delete(monsterId);
+      else next.add(monsterId);
       return next;
     });
+    setLocate((prev) => ({ nodeId: `m-${monsterId}`, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
+
+  const graph = useMemo(
+    () =>
+      plan
+        ? buildGraph(plan, dData, {
+            engine,
+            expanded: deferred.expanded,
+            expandAll: deferred.expandAll,
+            onToggle: toggleExpand,
+          })
+        : null,
+    [plan, dData, engine, deferred.expanded, deferred.expandAll, toggleExpand],
+  );
+
+  // 図の座標は向きにだけ依存する。図を開いていないときは作らない
+  const flowNodes = useMemo(
+    () => (graph && view === 'chart' ? layoutGraph(graph, orientation) : null),
+    [graph, orientation, view],
+  );
+
+  // ツリーにも、図で開いた素材を反映する
+  const resolve = useCallback<PlanResolver>(
+    (p, ancestors) => {
+      if (p.kind !== 'wild' || ancestors.has(p.monster.id)) return p;
+      if (!deferred.expandAll && !deferred.expanded.has(p.monster.id)) return p;
+      return cachedPlanByBreeding(engine, dData, p.monster.id) ?? p;
+    },
+    [deferred.expandAll, deferred.expanded, engine, dData],
+  );
 
   // 同じ配合を複数回行う場合は回数をまとめる
   const stepCounts = useMemo(() => {
-    if (!result?.flow) return [];
+    if (!graph) return [];
     const counts = new Map<string, { step: BreedStep; count: number }>();
-    for (const s of result.flow.steps) {
+    for (const s of graph.steps) {
       const key = `${s.childId}|${s.parents.map((p) => p.id).join('|')}|${s.method}`;
       const cur = counts.get(key);
       if (cur) cur.count += 1;
       else counts.set(key, { step: s, count: 1 });
     }
     return Array.from(counts.values());
-  }, [result]);
+  }, [graph]);
 
   // 最初に集める必要のある素材（配合ツリーの葉）を必要数つきで集計。展開状態を反映する
   const materials = useMemo(() => {
-    if (!result?.flow) return [];
+    if (!graph) return [];
     const counts = new Map<string, { monster: Monster; count: number }>();
-    for (const monster of result.flow.leaves) {
+    for (const monster of graph.leaves) {
       const cur = counts.get(monster.id);
       if (cur) cur.count += 1;
       else counts.set(monster.id, { monster, count: 1 });
     }
     return Array.from(counts.values()).sort((a, b) => b.count - a.count);
-  }, [result]);
+  }, [graph]);
 
-  const targetMonster = data.monsters.find((m) => m.id === targetId);
+  const expandedHere = useMemo(
+    () => (graph ? dData.monsters.filter((m) => graph.expandedHereIds.has(m.id)) : []),
+    [graph, dData],
+  );
+
+  const targetMonster = dData.monsters.find((m) => m.id === deferred.targetId);
 
   // 作れないときは、なぜ作れないのかを説明する（調べても解決しない理由なのかを伝える）
   const blockReason = useMemo(
-    () => (targetId && result && !result.plan ? explainUnreachable(engine, data, targetId) : null),
-    [engine, data, targetId, result],
+    () =>
+      deferred.targetId && !plan ? explainUnreachable(engine, dData, deferred.targetId) : null,
+    [engine, dData, deferred.targetId, plan],
+  );
+
+  // 配合の延べ回数。図や素材の一覧で「配合で作る」に切り替えた分も入れる（手順の数と食い違わないように）
+  const breedTotal = useMemo(
+    () => (plan?.kind === 'breed' ? countBreedings(plan, resolve) : 0),
+    [plan, resolve],
+  );
+
+  // ---- 集めた・作ったのチェック ----
+  const { list: checks, toggle: toggleCheck, clear: clearChecks } = useChecklist(
+    dData.id,
+    deferred.targetId,
+  );
+  const gotCount = materials.filter((m) => checks.got.has(m.monster.id)).length;
+  const madeCount = stepCounts.filter((s) => checks.made.has(s.step.childId)).length;
+  const treeChecklist = useMemo<TreeChecklist>(
+    () => ({ got: checks.got, made: checks.made, onToggle: toggleCheck }),
+    [checks, toggleCheck],
+  );
+
+  // ---- 目標の選択欄。選んだら1行に畳み、［変更する］で開く ----
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const showPicker = !targetId || pickerOpen;
+  const chosen = data.monsters.find((m) => m.id === targetId);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const changeRef = useRef<HTMLButtonElement>(null);
+  // 開け閉めしたあとにフォーカスを置く場所（畳んだら［変更する］、開いたら名前の入力欄）
+  const focusAfterToggle = useRef<'change' | 'picker' | null>(null);
+  // 選択欄の中で最後に押したキー。一覧（select）を上下キーで見ている途中は畳まないために使う
+  const lastKey = useRef<string | null>(null);
+  useEffect(() => {
+    const where = focusAfterToggle.current;
+    if (!where) return;
+    if (where === 'change' && !showPicker) {
+      focusAfterToggle.current = null;
+      changeRef.current?.focus();
+    } else if (where === 'picker' && showPicker) {
+      focusAfterToggle.current = null;
+      pickerRef.current
+        ?.querySelector<HTMLElement>('input:not([type="hidden"]):not([type="checkbox"]), select')
+        ?.focus();
+    }
+  }, [showPicker]);
+  const openPicker = () => {
+    focusAfterToggle.current = 'picker';
+    setPickerOpen(true);
+  };
+  const closePicker = () => {
+    focusAfterToggle.current = 'change';
+    setPickerOpen(false);
+  };
+
+  // ---- 目標を選んだら、結果の先頭までスクロールして知らせる ----
+  const resultRef = useRef<HTMLElement>(null);
+  const chosenByUser = useRef(false);
+  const chooseTarget = useCallback(
+    (id: string) => {
+      chosenByUser.current = true;
+      setUrlNotice('');
+      setTargetId(id);
+      // 選んだら畳む。ただしキーボードで一覧（select）を上下キーで送っている途中は畳まない
+      // （Windows などでは上下キーを押すたびに選択が変わるので、1回目で閉じてしまう）。
+      // そのときは［閉じる］か Esc で畳む
+      const active = document.activeElement;
+      const browsing =
+        active instanceof HTMLSelectElement &&
+        lastKey.current !== null &&
+        lastKey.current !== 'Enter' &&
+        lastKey.current !== ' ';
+      if (id && !browsing) {
+        focusAfterToggle.current = 'change';
+        setPickerOpen(false);
+      }
+    },
+    [setTargetId],
+  );
+  useEffect(() => {
+    if (pending || !chosenByUser.current || !deferred.targetId) return;
+    chosenByUser.current = false;
+    const name = dData.monsters.find((m) => m.id === deferred.targetId)?.name ?? '';
+    announce(
+      plan
+        ? plan.kind === 'breed'
+          ? `${name}の配合手順を出しました。配合は${breedTotal}回（${stepCounts.length}手順）です。`
+          : `${name}は配合しなくても手に入ります。`
+        : `${name}への手順は見つかりませんでした。`,
+    );
+    // 結果が画面の外にあるときだけ動かす（選んだ場所のすぐ下に出ているなら動かさない）
+    const el = resultRef.current;
+    const top = el?.getBoundingClientRect().top ?? 0;
+    if (el && (top < 0 || top > window.innerHeight * 0.55)) {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }, [pending, deferred.targetId, dData, plan, breedTotal, stepCounts.length]);
+
+  // 素材の一覧で開閉したら、次に押すボタンへフォーカスを移す（押した行は一覧から消えるため）
+  const toggleFromList = useCallback(
+    (monsterId: string) => {
+      pendingFocus.current = deferred.expanded.has(monsterId)
+        ? `expand-${monsterId}`
+        : `collapse-${monsterId}`;
+      toggleExpand(monsterId);
+    },
+    [deferred.expanded, toggleExpand],
+  );
+  useEffect(() => {
+    if (pending || !pendingFocus.current) return;
+    const el = document.querySelector<HTMLElement>(`[data-focus-key="${pendingFocus.current}"]`);
+    pendingFocus.current = null;
+    el?.focus();
+  }, [pending, graph]);
+
+  const onUrlTarget = useCallback(
+    (id: string, valid: boolean) => {
+      if (valid) {
+        // URL で開いたときも、選んだあとと同じく選択欄は畳んでおく
+        setTargetId(id);
+        setPickerOpen(false);
+        setUrlNotice('');
+      } else {
+        setPickerOpen(true);
+        setUrlNotice(`「${id}」はこの作品のモンスターにいないため、目標にできませんでした。作品を切り替えるか、上の欄から選んでください。`);
+      }
+    },
+    [setTargetId],
+  );
+
+  const isBreed = plan?.kind === 'breed';
+
+  /** 作れないときの理由 */
+  const blockMessage = (
+    <p
+      className="rounded-lg border px-3 py-2 text-sm text-[var(--status-ng)]"
+      style={{ borderColor: 'var(--status-ng)', background: 'var(--status-ng-bg)' }}
+    >
+      {blockReason?.kind === 'discontinued' ? (
+        <>
+          このモンスターは今から入手することができません。
+          {blockReason.roots.some((m) => m.id === deferred.targetId)
+            ? '配信・通信が終了しているためです。'
+            : `配合の材料になる${blockReason.roots
+                .map((m) => m.name)
+                .join('・')}が、配信・通信の終了により入手できないためです。`}
+        </>
+      ) : blockReason?.kind === 'materials' ? (
+        <>
+          配合の材料になる{blockReason.roots.map((m) => m.name).join('・')}
+          にたどり着けないため、手順を出せませんでした。
+        </>
+      ) : (
+        <>このモンスターへの入手ルートが見つかりませんでした（データ未整備の可能性があります）。</>
+      )}
+    </p>
   );
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-xl font-bold">自動チャート生成</h1>
-      <div className="card max-w-sm">
-        <MonsterPicker data={data} value={targetId} onChange={setTargetId} label="目標モンスター" />
-      </div>
+      <Suspense fallback={null}>
+        <TargetFromUrl data={data} onTarget={onUrlTarget} />
+      </Suspense>
+      <h1 className="text-xl font-bold">配合チャート</h1>
 
-      {!result ? (
-        <p className="text-sm text-[var(--muted)]">
-          目標モンスターを選ぶと、配合なしで手に入るモンスター（野生・タマゴ・イベント）から始まる配合手順を逆算します。
-        </p>
-      ) : !result.plan ? (
-        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {blockReason?.kind === 'discontinued' ? (
-            <>
-              このモンスターは今から入手することができません。
-              {blockReason.roots.some((m) => m.id === targetId)
-                ? '配信・通信が終了しているためです。'
-                : `配合の材料になる${blockReason.roots
-                    .map((m) => m.name)
-                    .join('・')}が、配信・通信の終了により入手できないためです。`}
-            </>
-          ) : blockReason?.kind === 'materials' ? (
-            <>
-              配合の材料になる{blockReason.roots.map((m) => m.name).join('・')}
-              にたどり着けないため、手順を出せませんでした。
-            </>
-          ) : (
-            <>このモンスターへの入手ルートが見つかりませんでした（データ未整備の可能性があります）。</>
-          )}
-        </p>
-      ) : (
-        <>
-          <div className="card flex flex-wrap items-center gap-x-4 gap-y-2">
-            {targetMonster && (
-              <div className="flex items-center gap-2.5">
-                <FamilyMark familyId={targetMonster.familyId} size="lg" />
-                <div>
-                  <span className="text-lg font-bold">{targetMonster.name}</span>
-                  <div className="flex items-center gap-1.5">
-                    <RankText rank={targetMonster.rank} />
-                    <span className="text-xs text-[var(--muted)]">
-                      {familyName(data, targetMonster.familyId)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-            {result.plan.kind === 'wild' ? (
-              <p className="text-sm text-[var(--status-info)]">
-                配合不要で入手できます
-                {result.plan.monster.acquisitionDetail
-                  ? `（${result.plan.monster.acquisitionDetail}）`
-                  : `（${acquisitionLabel(result.plan.monster.acquisition)}）`}
-              </p>
-            ) : (
-              <p className="text-sm text-[var(--muted)]">
-                必要な配合回数
-                <span className="ml-1.5 text-xl font-bold tabular-nums text-[var(--brand-700)]">
-                  {result.plan.cost}
-                </span>
-                回
-              </p>
-            )}
-
-            {/* 直接入手できるモンスターでも配合で作れるなら、そちらのルートも見られるようにする */}
-            {targetMonster?.obtainable && breedingPlan && (
-              <label className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm" style={{ borderColor: 'var(--border)' }}>
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
-                  checked={forceBreeding}
-                  onChange={(e) => setForceBreeding(e.target.checked)}
-                />
-                配合で作る手順を見る（{breedingPlan.cost}回の配合で作れます）
-              </label>
-            )}
-
-            {/* 配合でも作れる素材をどこまで下げるか。
-                切っていると「入手できるところ」で止まるので、
-                実際にはスカウトしなくても配合で用意できる素材が葉に混ざる */}
-            {result.plan.kind === 'breed' && (
-              <label
-                className="flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm"
-                style={{ borderColor: 'var(--border)' }}
-              >
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0"
-                  checked={expandAll}
-                  onChange={(e) => setExpandAll(e.target.checked ? 'on' : 'off')}
-                />
-                <span>
-                  スカウトなどでしか手に入らないモンスターまでさかのぼる
-                  <span className="block text-xs text-[var(--muted)]">
-                    配合でも作れる素材をすべて配合の形にします。図は大きくなりますが、
-                    本当に捕まえる必要があるモンスターだけが「まず集める素材」に残ります。
-                  </span>
-                </span>
-              </label>
+      {/* 目標と結果のまとめ。目標を選んだあとは、選択欄を畳んで「目標：○○［変更する］」の1行にする */}
+      <section
+        ref={resultRef}
+        className="card flex max-w-3xl scroll-mt-4 flex-col gap-3"
+        aria-labelledby={showPicker ? undefined : 'result-heading'}
+        aria-label={showPicker ? '目標モンスター' : undefined}
+      >
+        {showPicker ? (
+          <div
+            ref={pickerRef}
+            className="flex flex-col gap-2"
+            onPointerDownCapture={() => {
+              lastKey.current = null;
+            }}
+            onKeyDownCapture={(e) => {
+              lastKey.current = e.key;
+            }}
+            onKeyDown={(e) => {
+              // 目標を選んであるなら Esc で畳む（名前を入れている途中の Esc は入力を消すほうに使う）
+              const t = e.target;
+              const typing = t instanceof HTMLInputElement && t.value !== '';
+              if (e.key === 'Escape' && targetId && !typing) {
+                e.preventDefault();
+                closePicker();
+              }
+            }}
+          >
+            <MonsterPicker data={data} value={targetId} onChange={chooseTarget} label="目標モンスター" />
+            {targetId && (
+              <button type="button" className="btn btn-ghost self-start px-2 text-sm" onClick={closePicker}>
+                閉じる
+              </button>
             )}
           </div>
-
-          {result.flow && result.flow.nodes.length > 1 && (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-[var(--muted)]">図の向き</span>
-                <OrientationToggle value={orientation} onChange={setOrientation} />
-                <ChartImageButton
-                  fileName={`${targetMonster?.name ?? 'chart'}_配合チャート`}
-                />
+        ) : (
+          chosen && (
+            <div className="flex items-center gap-2.5">
+              <FamilyMark familyId={chosen.familyId} size="lg" />
+              <div className="min-w-0 flex-1">
+                <h2 id="result-heading" className="leading-snug">
+                  <span className="mr-1 text-sm font-semibold text-[var(--muted)]">目標：</span>
+                  <span className="text-lg font-bold">{chosen.name}</span>
+                  <span className="sr-only">の作り方</span>
+                </h2>
+                <p className="flex flex-wrap items-center gap-x-1.5">
+                  <RankText rank={chosen.rank} />
+                  <span className="text-xs text-[var(--muted)]">{familyName(data, chosen.familyId)}</span>
+                </p>
               </div>
-              <div className="h-[60vh] min-h-[300px] overflow-hidden rounded-xl border bg-white shadow-sm sm:h-[540px]" style={{ borderColor: 'var(--border)' }}>
-                <ReactFlow
-                  nodes={result.flow.nodes}
-                  edges={result.flow.edges}
-                  nodeTypes={nodeTypes}
-                  onNodeClick={toggleExpand}
-                  fitView
-                  nodesConnectable={false}
-                  nodesDraggable={false}
-                  minZoom={0.1}
-                  proOptions={{ hideAttribution: true }}
-                >
-                  <Background />
-                  <Controls showInteractive={false} />
-                </ReactFlow>
-              </div>
-              <p className="text-xs text-[var(--muted)]">
-                「▶」が付いたモンスターは配合でも作れます。押すとその配合手順を開けます。
-                <span className="sm:hidden">図は指でドラッグして移動、2本指でズームできます。</span>
-              </p>
+              <button
+                ref={changeRef}
+                type="button"
+                className="btn btn-outline shrink-0 px-3 text-sm"
+                onClick={openPicker}
+                aria-label={`目標モンスターを変更する（今は${chosen.name}）`}
+              >
+                変更する
+              </button>
             </div>
-          )}
+          )
+        )}
+        {urlNotice && (
+          <p className="rounded-lg border px-3 py-2 text-sm text-[var(--status-warn)]" style={{ borderColor: 'var(--status-warn)', background: 'var(--status-warn-bg)' }}>
+            {urlNotice}
+          </p>
+        )}
 
-          {materials.length > 0 && result.plan.kind === 'breed' && (
-            <section>
-              <h2 className="mb-2 flex items-center gap-2 font-bold">
-                <span aria-hidden className="text-[var(--brand-500)]">
-                  ①
+        {!targetId ? (
+          <p className="text-sm text-[var(--muted)]">
+            目標モンスターを選ぶと、配合なしで手に入るモンスター（野生・タマゴ・イベント）から始まる配合手順を逆算します。
+          </p>
+        ) : targetPending ? (
+          <SummarySkeleton />
+        ) : !plan ? (
+          blockMessage
+        ) : plan.kind === 'wild' ? (
+          <p className="text-sm text-[var(--status-info)]">
+            配合不要で入手できます
+            {plan.monster.acquisitionDetail
+              ? `（${plan.monster.acquisitionDetail}）`
+              : `（${acquisitionLabel(plan.monster.acquisition)}）`}
+          </p>
+        ) : (
+          // 数は「配合の延べ回数（手順の種類）」と「集める素材」の2つだけ。進み具合は手順・素材のタブの中で別々に出す
+          <dl className="grid grid-cols-[3fr_2fr] gap-2">
+            <div className="rounded-lg bg-[var(--surface-sunken)] px-3 py-1.5">
+              <dt className="text-xs text-[var(--muted)]">配合</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-1">
+                <span className="whitespace-nowrap">
+                  <span className="text-xl font-bold tabular-nums">{breedTotal}</span>
+                  <span className="text-sm">回</span>
                 </span>
-                {expandAll ? 'まず捕まえる素材（配合では作れないもの）' : 'まず集める素材'}
-              </h2>
-              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {materials.map(({ monster, count }) => (
-                  <li
-                    key={monster.id}
-                    className="flex items-start gap-2.5 rounded-lg border p-2.5 shadow-sm"
-                    style={{
-                      background: familyBackground(monster.familyId),
-                      borderColor: familyColor(monster.familyId),
-                    }}
-                  >
-                    <FamilyMark familyId={monster.familyId} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2">
-                        <span className="font-semibold">{monster.name}</span>
-                        {count > 1 && (
-                          <span className="rounded bg-amber-100 px-1.5 text-xs font-bold text-amber-800">
-                            ×{count}体
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <RankText rank={monster.rank} />
-                        <span className="text-xs text-[var(--muted)]">
-                          {familyName(data, monster.familyId)}
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <AcquisitionBadge kind={monster.acquisition} discontinued={monster.discontinued} />
-                        {monster.acquisitionDetail && (
-                          <span className="text-[11px] text-[var(--muted)]">
-                            {monster.acquisitionDetail}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+                <span className="whitespace-nowrap text-sm text-[var(--muted)]">
+                  （<span className="tabular-nums">{stepCounts.length}</span>手順）
+                </span>
+              </dd>
+            </div>
+            <div className="rounded-lg bg-[var(--surface-sunken)] px-3 py-1.5">
+              <dt className="text-xs text-[var(--muted)]">集める素材</dt>
+              <dd className="whitespace-nowrap">
+                <span className="text-xl font-bold tabular-nums">{materials.length}</span>
+                <span className="text-sm">種</span>
+              </dd>
+            </div>
+          </dl>
+        )}
 
-          {stepCounts.length > 0 && (
-            <section>
-              <h2 className="mb-2 flex items-center gap-2 font-bold">
-                <span aria-hidden className="text-[var(--brand-500)]">
-                  ②
-                </span>
-                配合手順
-                <span className="ml-auto inline-flex overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border)' }}>
-                  {(['tree', 'list'] as const).map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => setStepView(v)}
-                      aria-pressed={stepView === v}
-                      className={`min-h-9 px-3 text-xs font-medium transition ${
-                        stepView === v
-                          ? 'bg-[var(--brand-700)] text-white'
-                          : 'bg-white text-[var(--muted)] hover:bg-[#f2f5fc]'
-                      }`}
-                    >
-                      {v === 'tree' ? 'ツリー図' : '番号順'}
-                    </button>
-                  ))}
-                </span>
-              </h2>
-              {stepView === 'tree' && result.plan.kind === 'breed' && (
-                <PlanTree plan={result.plan} data={data} />
-              )}
-              <ol className={`flex-col gap-2 ${stepView === 'list' ? 'flex' : 'hidden'}`}>
-                {stepCounts.map(({ step, count }, i) => (
-                  <li
-                    key={`${step.childId}-${i}`}
-                    className="flex items-start gap-3 rounded-lg border bg-white px-3 py-2 text-sm shadow-sm"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#eef3fd] text-xs font-bold tabular-nums text-[var(--brand-700)]">
-                      {i + 1}
+        {/* 直接入手できるモンスターでも配合で作れるなら、そちらのルートも見られるようにする */}
+        {!targetPending && plan && targetMonster?.obtainable && breedingPlan && (
+          <label
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            <input
+              type="checkbox"
+              className="h-5 w-5 shrink-0 accent-[var(--action)]"
+              checked={forceBreeding}
+              onChange={(e) => setForceBreeding(e.target.checked)}
+            />
+            配合で作る手順を見る（{breedingPlan.cost}回の配合で作れます）
+          </label>
+        )}
+
+        {/* 配合でも作れる素材をどこまで下げるか。
+            切っていると「入手できるところ」で止まるので、
+            実際にはスカウトしなくても配合で用意できる素材が葉に混ざる */}
+        {!targetPending && isBreed && (
+          <label
+            className="flex min-h-11 cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm"
+            style={{ borderColor: 'var(--border)' }}
+          >
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--action)]"
+              checked={expandAll}
+              onChange={(e) => setExpandAll(e.target.checked ? 'on' : 'off')}
+            />
+            <span>
+              スカウトなどでしか手に入らないモンスターまでさかのぼる
+              <span className="block text-xs text-[var(--muted)]">
+                配合でも作れる素材も配合で作る形にします（手順は長くなります）。
+              </span>
+            </span>
+          </label>
+        )}
+        {pending && !targetPending && (
+          <p role="status" className="text-sm text-[var(--muted)]">
+            計算中…
+          </p>
+        )}
+      </section>
+
+      {targetId && targetPending ? (
+        <ListSkeleton />
+      ) : (
+        isBreed &&
+        plan &&
+        graph && (
+          <>
+            {/* 並びは見出しの番号（①素材 ②手順）と同じにする。スマホの最初の表示は手順のまま */}
+            <Segmented
+              label="結果の見せ方"
+              value={view}
+              onChange={changeView}
+              fullWidth
+              options={[
+                { value: 'materials', label: <>素材 <Count n={materials.length} /></>, ariaLabel: `素材（${materials.length}種）` },
+                { value: 'steps', label: <>手順 <Count n={stepCounts.length} /></>, ariaLabel: `手順（${stepCounts.length}種）` },
+                { value: 'chart', label: '図' },
+              ]}
+            />
+
+            {view === 'materials' && (
+              <section aria-labelledby="materials-heading" className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2 id="materials-heading" className="flex items-center gap-2 text-base font-bold">
+                    <span className="step-badge" aria-hidden>
+                      1
                     </span>
-                    <div className="flex-1 leading-relaxed">
-                      <BreedStepLine step={step} data={data} engine={engine} />
-                      {count > 1 && (
-                        <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-xs font-bold text-amber-800">
-                          ×{count}回
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-        </>
+                    {expandAll ? 'まず捕まえる素材（配合では作れないもの）' : 'まず集める素材'}
+                  </h2>
+                  <Progress label="集めた" done={gotCount} total={materials.length} />
+                </div>
+                <MaterialsList
+                  data={dData}
+                  materials={materials}
+                  expandableIds={graph.expandableIds}
+                  expandedHere={expandedHere}
+                  got={checks.got}
+                  onCheck={(id, on) => toggleCheck('got', id, on)}
+                  onToggleExpand={toggleFromList}
+                />
+                <ClearChecks onClear={clearChecks} disabled={gotCount + madeCount === 0} />
+              </section>
+            )}
+
+            {view === 'steps' && (
+              <section aria-labelledby="steps-heading" className="flex max-w-3xl flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2 id="steps-heading" className="flex items-center gap-2 text-base font-bold">
+                    <span className="step-badge" aria-hidden>
+                      2
+                    </span>
+                    配合手順
+                  </h2>
+                  <Progress label="作った" done={madeCount} total={stepCounts.length} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Segmented
+                    label="配合手順の見せ方"
+                    value={stepView}
+                    onChange={setStepView}
+                    options={[
+                      { value: 'tree', label: 'ツリー' },
+                      { value: 'list', label: '番号順' },
+                    ]}
+                  />
+                  {stepView === 'tree' && <CopyTreeButton plan={plan} resolve={resolve} />}
+                </div>
+                {stepView === 'tree' ? (
+                  <PlanTree
+                    plan={plan}
+                    data={dData}
+                    resolve={resolve}
+                    checklist={treeChecklist}
+                    onLocate={showInChart}
+                  />
+                ) : (
+                  <StepList
+                    steps={stepCounts}
+                    data={dData}
+                    engine={engine}
+                    made={checks.made}
+                    onCheck={(id, on) => toggleCheck('made', id, on)}
+                    onLocate={showInChart}
+                  />
+                )}
+                <ClearChecks onClear={clearChecks} disabled={gotCount + madeCount === 0} />
+              </section>
+            )}
+
+            {view === 'chart' && flowNodes && targetMonster && (
+              <section aria-label="配合チャートの図">
+                <ChartView
+                  nodes={flowNodes}
+                  edges={graph.edges}
+                  rootNodeId={graph.rootNodeId}
+                  focusIds={graph.focusIds}
+                  fitKey={`${dData.id}|${deferred.targetId}|${deferred.forceBreeding}|${deferred.expandAll}|${orientation}`}
+                  // 計算が終わって図が新しくなってから寄せる
+                  locate={pending ? null : locate}
+                  openAt={openAt}
+                  onOpened={clearOpenAt}
+                  onBack={backTo ? backToSteps : null}
+                  orientation={orientation}
+                  onOrientationChange={setOrientation}
+                  fileName={`${targetMonster.name}_配合チャート`}
+                  imageInfo={{
+                    title: `${targetMonster.name}の配合チャート`,
+                    details: [
+                      dData.name,
+                      `配合 ${breedTotal}回（手順${stepCounts.length}種）`,
+                      `集める素材 ${materials.length}種`,
+                    ],
+                    legend: autoLegend.map((l) => ({
+                      status: l.status,
+                      badge: l.badge,
+                      label: l.label,
+                    })),
+                  }}
+                  updating={pending}
+                />
+              </section>
+            )}
+          </>
+        )
       )}
+    </div>
+  );
+}
+
+function Count({ n }: { n: number }) {
+  return <span className="text-xs font-normal tabular-nums opacity-80">{n}</span>;
+}
+
+/** 進み具合（12/84 のような数と細い棒） */
+function Progress({ label, done, total }: { label: string; done: number; total: number }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="whitespace-nowrap text-[var(--muted)]">
+        {label} <span className="font-bold tabular-nums text-[var(--foreground)]">{done}</span>
+        <span className="tabular-nums">/{total}</span>
+      </span>
+      <span
+        className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--chart-track)]"
+        role="progressbar"
+        aria-label={`${label}の進み具合`}
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={done}
+      >
+        <span className="block h-full rounded-full bg-[var(--chart-bar)]" style={{ width: `${pct}%` }} />
+      </span>
+    </div>
+  );
+}
+
+function ClearChecks({ onClear, disabled }: { onClear: () => void; disabled: boolean }) {
+  return (
+    <div>
+      <button
+        type="button"
+        className="btn btn-ghost px-2 text-sm"
+        disabled={disabled}
+        onClick={() => {
+          if (!window.confirm('この目標の「集めた」「作った」の印をすべて外します。よろしいですか？')) return;
+          onClear();
+          announce('印をすべて外しました');
+        }}
+      >
+        印をすべて外す
+      </button>
+    </div>
+  );
+}
+
+/** 計算中に先に出す骨組み（まとめの数の形だけ） */
+function SummarySkeleton() {
+  return (
+    <div className="flex flex-col gap-2" aria-busy="true">
+      <p role="status" className="text-sm font-semibold text-[var(--muted)]">
+        計算中…
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {[0, 1].map((i) => (
+          <span key={i} className="h-14 animate-pulse rounded-lg bg-[var(--surface-sunken)]" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 計算中に先に出す骨組み（切り替えと一覧の形だけ） */
+function ListSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" aria-hidden>
+      <span className="h-12 animate-pulse rounded-lg bg-[var(--surface-sunken)]" />
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className="h-11 animate-pulse rounded-lg bg-[var(--surface-sunken)]" />
+      ))}
     </div>
   );
 }

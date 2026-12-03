@@ -29,3 +29,14 @@ export function setKey(key: string, value: string): void {
   window.localStorage.setItem(key, value);
   listeners.get(key)?.forEach((cb) => cb());
 }
+
+/** 消す。使えない環境（プライベートブラウズ等）では何もしない */
+export function removeKey(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // 消せなくても、次に開いたときに書きかけが出るだけ
+  }
+  listeners.get(key)?.forEach((cb) => cb());
+}

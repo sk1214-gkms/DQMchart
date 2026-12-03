@@ -3,6 +3,7 @@
 // 設定はブラウザに保存し、自動生成と手動エディタで共有する。
 import { useSyncExternalStore } from 'react';
 import { getKey, setKey, subscribeKey } from '@/lib/localStore';
+import { Segmented } from '@/components/chart/Segmented';
 
 export type Orientation = 'vertical' | 'horizontal';
 
@@ -27,10 +28,24 @@ export function useOrientation(): [Orientation, (v: Orientation) => void] {
   return [orientation, (v: Orientation) => setKey(STORAGE_KEY, v)];
 }
 
-const options: Array<{ value: Orientation; label: string; icon: string }> = [
-  { value: 'vertical', label: '縦（親が上）', icon: '↓' },
-  { value: 'horizontal', label: '横（親が左）', icon: '→' },
-];
+/** 向きを表す矢印（記号の文字は端末ごとに形が変わるので線画で描く） */
+function ArrowIcon({ down }: { down: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      focusable="false"
+    >
+      {down ? <path d="M12 4v16m-6-6 6 6 6-6" /> : <path d="M4 12h16m-6-6 6 6-6 6" />}
+    </svg>
+  );
+}
 
 export function OrientationToggle({
   value,
@@ -40,31 +55,30 @@ export function OrientationToggle({
   onChange: (v: Orientation) => void;
 }) {
   return (
-    <div
-      className="inline-flex overflow-hidden rounded-lg border"
-      style={{ borderColor: 'var(--border)' }}
-      role="group"
-      aria-label="フロー図の向き"
-    >
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            onClick={() => onChange(o.value)}
-            aria-pressed={on}
-            className={`flex min-h-11 items-center gap-1.5 px-3 text-sm transition ${
-              on
-                ? 'bg-[var(--brand-700)] font-semibold text-white'
-                : 'bg-white text-[var(--muted)] hover:bg-[#f2f5fc]'
-            }`}
-          >
-            <span aria-hidden>{o.icon}</span>
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
+    <Segmented
+      label="図の向き"
+      value={value}
+      onChange={onChange}
+      options={[
+        {
+          value: 'vertical',
+          label: (
+            <>
+              <ArrowIcon down />
+              縦（親が上）
+            </>
+          ),
+        },
+        {
+          value: 'horizontal',
+          label: (
+            <>
+              <ArrowIcon down={false} />
+              横（親が左）
+            </>
+          ),
+        },
+      ]}
+    />
   );
 }

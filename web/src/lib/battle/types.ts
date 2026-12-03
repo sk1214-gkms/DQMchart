@@ -1,16 +1,27 @@
 // 対戦ノート（DQM4 オンライン対戦の記録）のデータ型。
 //
-// 配合チャートと違い、タイトルのマスタデータには依存しない。
-// モンスターは名前で持ち、系統とサイズは利用者が自分で登録した辞書から引く。
-// 発売直後でモンスター一覧が固まっていなくても使えるようにするため。
+// 配合チャートと違い、タイトルのマスタデータ（配合ルール）には依存しない。
+// モンスターは名前で持つ。系統は同梱の DQM4 一覧か、利用者が登録した辞書から引く。
+// 一覧はまだ全種揃っていないので、一覧に無い名前も登録して使えるようにしている。
 
 export type BattleResult = 'win' | 'lose';
 
 /** S は1枠、L は2枠を使う（パーティは4枠） */
 export type MonsterSize = 'S' | 'L';
 
+/**
+ * 利用者が登録したモンスター。
+ * size は「追加したときの既定のサイズ」。DQM4 のサイズはタネで個体ごとに変えられるので、
+ * 実際のサイズは構築・試合の枠（Slot）ごとに持つ。
+ */
 export interface MonsterEntry {
   familyId: string;
+  size: MonsterSize;
+}
+
+/** パーティの1枠。同じ種族でも個体によって S と L がある */
+export interface Slot {
+  name: string;
   size: MonsterSize;
 }
 
@@ -18,8 +29,8 @@ export interface MonsterEntry {
 export interface Party {
   id: string;
   name: string;
-  /** モンスター名。サイズ込みで4枠に収まる数だけ入る */
-  members: string[];
+  /** サイズ込みで4枠に収まる数だけ入る */
+  members: Slot[];
   createdAt: string; // ISO文字列
 }
 
@@ -28,8 +39,8 @@ export interface MatchRecord {
   id: string;
   playedAt: string; // ISO文字列
   partyId: string | null;
-  /** 相手のモンスター名（L サイズがいれば4体未満になる） */
-  opponents: string[];
+  /** 相手のモンスター（L サイズがいれば4体未満になる） */
+  opponents: Slot[];
   result: BattleResult;
   /** 負けた理由などのタグ。集計は負けた試合だけで行う */
   tags: string[];
@@ -88,4 +99,18 @@ export const LOSS_TAGS = [
 
 export function emptyNote(): BattleNote {
   return { version: 1, monsters: {}, parties: [], matches: [] };
+}
+
+/**
+ * 記録フォームの書きかけ（保存前の相手・理由・メモ）。
+ * スマホではタブの切り替えや再読み込みで画面が作り直されるので、試合の記録とは別に保存しておく。
+ */
+export interface BattleDraft {
+  opponents: Slot[];
+  tags: string[];
+  memo: string;
+}
+
+export function emptyDraft(): BattleDraft {
+  return { opponents: [], tags: [], memo: '' };
 }

@@ -1,8 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import { Icon } from "@/components/Icon";
+import { BottomNav, TopNav } from "@/components/SiteNav";
 import { TitleProvider, TitleSwitcher } from "@/components/TitleProvider";
+import { ANNOUNCER_ID } from "@/lib/announce";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -14,19 +17,18 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const navItems = [
-  { href: '/list', label: 'モンスター図鑑', icon: '📖' },
-  { href: '/monster', label: 'モンスターを調べる', icon: '🔍' },
-  { href: '/simulate', label: '配合シミュレータ', icon: '⚗' },
-  { href: '/auto', label: '配合チャート', icon: '✦' },
-  { href: '/editor', label: '手動エディタ', icon: '✎' },
-  { href: '/battle', label: '対戦ノート', icon: '⚔' },
-];
-
 export const metadata: Metadata = {
-  title: "配合チャートメーカー",
+  // 画面ごとのタブ名は各ルートの layout.tsx で決める（例:「モンスター図鑑｜配合チャートメーカー」）
+  title: { template: "%s｜配合チャートメーカー", default: "配合チャートメーカー" },
   description: "ドラゴンクエストモンスターズの配合チャート作成ツール",
   robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  // スマホのアドレスバーをヘッダーの紺に合わせる
+  themeColor: "#101a3a",
+  // ノッチのある端末で画面の端まで使う（下部タブバーは safe-area の分だけ余白を取る）
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -36,44 +38,43 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        <a href="#main" className="skip-link">
+          本文へ移動
+        </a>
         <TitleProvider>
-          <header className="sticky top-0 z-20 shadow-md">
-            <div className="bg-[linear-gradient(120deg,var(--brand-900),var(--brand-700))]">
-              <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
-                <Link href="/" className="flex items-center gap-2 text-white">
-                  <span
-                    aria-hidden
-                    className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 text-base"
-                  >
-                    ⚗
-                  </span>
-                  <span className="text-base font-bold tracking-wide sm:text-lg">
-                    配合チャートメーカー
-                  </span>
-                </Link>
+          {/* 1段のヘッダー。スマホではロゴと作品切替だけにし、ナビは画面下のタブバーに出す */}
+          <header className="on-dark sticky top-0 z-30 bg-[linear-gradient(120deg,var(--brand-900),var(--brand-700))] shadow-[var(--shadow-raised)]">
+            <div className="mx-auto flex h-[var(--header-h)] max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
+              {/* 狭い幅ではロゴの文字を隠すので、リンクの名前は aria-label で常に持たせる */}
+              <Link
+                href="/"
+                aria-label="配合チャートメーカー（ホーム）"
+                className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg text-white"
+              >
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/15">
+                  <Icon name="tree" className="h-5 w-5" />
+                </span>
+                <span className="hidden whitespace-nowrap text-base font-bold min-[360px]:inline sm:hidden lg:inline lg:text-lg landscape-short:hidden">
+                  配合チャートメーカー
+                </span>
+              </Link>
+              <TopNav />
+              <div className="ml-auto shrink-0">
                 <TitleSwitcher />
               </div>
             </div>
-            {/* スマホでは横スクロールするタブ、画面が広ければ通常のナビ */}
-            <nav className="border-b bg-white" style={{ borderColor: 'var(--border)' }}>
-              <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 sm:px-4">
-                {navItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-t px-3 text-sm font-medium text-[var(--muted)] transition hover:bg-[#f2f5fc] hover:text-[var(--brand-700)]"
-                  >
-                    <span aria-hidden className="text-[var(--brand-500)]">
-                      {item.icon}
-                    </span>
-                    {item.label}
-                  </Link>
-                ))}
-              </div>
-            </nav>
           </header>
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:py-7">{children}</main>
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] pt-5 outline-none sm:pb-10 sm:pt-7"
+          >
+            {children}
+          </main>
+          <BottomNav />
         </TitleProvider>
+        {/* 保存・件数・エラーなどを読み上げる領域（src/lib/announce.ts から書き込む） */}
+        <div id={ANNOUNCER_ID} role="status" aria-live="polite" className="sr-only" />
       </body>
     </html>
   );
