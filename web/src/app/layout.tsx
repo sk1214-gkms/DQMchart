@@ -20,6 +20,7 @@ const navItems = [
   { href: '/simulate', label: '配合シミュレータ', icon: '⚗' },
   { href: '/auto', label: '配合チャート', icon: '✦' },
   { href: '/editor', label: '手動エディタ', icon: '✎' },
+  { href: '/battle', label: '対戦ノート', icon: '⚔' },
 ];
 
 export const metadata: Metadata = {
