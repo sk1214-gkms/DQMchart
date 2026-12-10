@@ -777,4 +777,111 @@
       </root>
     </mxGraphModel>
   </diagram>
+  <diagram name="v8_DQM4じてん_2026-12-10" id="arch-v8">
+    <mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="v8-title" value="v8 DQM4 じてん（2026-12-10）" style="text;html=1;fontSize=18;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="700" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-data-h" value="データの流れ（取り込みは手元で行い、結果の JSON だけをリポジトリに入れる）" style="text;html=1;fontSize=14;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="50" width="400" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-src" value="Game-Cap（DQM4 攻略サイト）&lt;br&gt;一覧4ページ＋モンスター573＋スキル318&lt;br&gt;robots.txt で許可・転載を禁じる規約なし" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="300" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-crawl" value="取り込み（2秒に1ページ）&lt;br&gt;作業用フォルダに HTML を置く&lt;br&gt;（出典の文章なのでリポジトリに入れない）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="200" width="300" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-import" value="tools/import-gamecap-dqm4.py&lt;br&gt;事実だけを抜き出す（名前・pt・MP・耐性・&lt;br&gt;出現場所・配合）。名前のつながりを検査" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="300" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-sum" value="tools/sources/dqm4/summaries.tsv&lt;br&gt;特技・特性の効果を、このアプリの言葉で短く" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="380" y="250" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-report" value="docs/DQM4じてんデータの取り込みレポート.md&lt;br&gt;件数・つながらない名前・読めなかった箇所" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="380" y="400" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-json" value="src/data/dqm4/*.json&lt;br&gt;monsters（耐性は詰めて持つ）・skills・&lt;br&gt;moves・traits。各項目に出典の slug" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="520" width="300" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-app-h" value="DQM4 じてん（/dqm4）" style="text;html=1;fontSize=14;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="760" y="50" width="400" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-page" value="/dqm4 DQM4 じてん&lt;br&gt;URL ?q=検索語 &amp;amp;k=種類 &amp;amp;v=種類:名前&lt;br&gt;検索欄1つで4種類をまとめて探す&lt;br&gt;（ひらがな可・読み・効果の説明でも）&lt;br&gt;→ 結果／種類ごとの一覧&lt;br&gt;→ 1件の中身（戻るで前の項目へ）&lt;br&gt;スマホは結果か中身、PC は左右に並べる" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="760" y="180" width="340" height="160" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-detail" value="1件の中身（名前を押すと隣の項目へ）&lt;br&gt;特技 → 覚えるスキル（pt）→ はじめから持つモンスター&lt;br&gt;スキル → 覚える特技・効果／進化／持つモンスター&lt;br&gt;特性 → 持つモンスター（はじめから・Lv・L）&lt;br&gt;モンスター → スキル・特性・耐性（S/L）・&lt;br&gt;　入手場所・配合・親にして作れる" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1160" y="180" width="360" height="160" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-dict" value="src/lib/dqm4/dictionary.ts&lt;br&gt;逆引きの表（特技→スキル、特性→モンスター…）&lt;br&gt;と検索（一致 → 先頭一致 → 途中 → 効果の説明）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="760" y="400" width="340" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-load" value="src/lib/dqm4/load.ts&lt;br&gt;じてんを開いたときだけ読む（ほかの画面は軽いまま）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="760" y="535" width="340" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-nav-h" value="入口とナビ" style="text;html=1;fontSize=14;fontStyle=1;align=left;" vertex="1" parent="1">
+          <mxGeometry x="40" y="680" width="400" height="24" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-home" value="ホーム（/）&lt;br&gt;先頭に DQM4 じてんの検索窓・一覧・対戦ノート&lt;br&gt;その下に「過去作の配合ツール」&lt;br&gt;（作品切替のヒーロー・機能一覧・系統）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="720" width="330" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-nav" value="ナビ（components/SiteNav.tsx）&lt;br&gt;スマホの下のタブ：じてん／対戦／チャート／図鑑／シミュ&lt;br&gt;PC：DQM4 の2つ｜過去作（区切り線）&lt;br&gt;「調べる」「エディタ」はホームと PC から" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="400" y="720" width="330" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-battle" value="/battle 対戦ノート&lt;br&gt;候補の名前は DQM4 一覧（573体）&lt;br&gt;戦績で相手を押す →&lt;br&gt;「（名前）の特性・耐性をじてんで見る」" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;align=left;spacingLeft=10;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="760" y="720" width="340" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-note" value="※v7からの変更：DQM4 じてんを追加し、ホームとスマホのタブの先頭を DQM4 にした。過去作の配合ツールは残し、ホームの下の欄とタブの後ろへ。データは Game-Cap の事実だけ。出典の説明文・図鑑の文は写さない。各項目から出典の元ページへ飛べる" style="text;html=1;fontSize=12;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="840" width="1480" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v8-src" target="v8-crawl">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v8-crawl" target="v8-import">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=1;entryY=0.25;" edge="1" parent="1" source="v8-sum" target="v8-import">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="280"/>
+              <mxPoint x="360" y="340"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v8-e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.75;entryX=0;entryY=0.5;" edge="1" parent="1" source="v8-import" target="v8-report">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="380"/>
+              <mxPoint x="360" y="430"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="v8-e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="v8-import" target="v8-json">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e6" value="import()" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.45;entryX=0;entryY=0.5;" edge="1" parent="1" source="v8-json" target="v8-load">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="v8-load" target="v8-dict">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="v8-dict" target="v8-page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v8-page" target="v8-detail">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="v8-e10" value="モンスターを開く" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.85;" edge="1" parent="1" source="v8-battle" target="v8-page">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1130" y="765"/>
+              <mxPoint x="1130" y="316"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
 </mxfile>

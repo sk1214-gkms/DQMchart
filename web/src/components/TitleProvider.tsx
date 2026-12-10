@@ -72,9 +72,9 @@ export function TitleSwitcher() {
   const { titleId, setTitleId } = useContext(TitleContext);
   const pathname = usePathname();
 
-  // 対戦ノートは DQM4 専用。配合ツール用の作品切替は出さず、どの作品のノートかを文字で示す
+  // 対戦ノートと DQM4 じてんは DQM4 専用。配合ツール用の作品切替は出さず、どの作品かを文字で示す
   // （箱に入れるとボタンに見えて押したくなるので、ただの文字にする）
-  if (pathname === '/battle' || pathname.startsWith('/battle/')) {
+  if (['/battle', '/dqm4'].some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return (
       <span className="whitespace-nowrap text-sm text-white/85">
         <span className="sr-only lg:not-sr-only">対象タイトル </span>

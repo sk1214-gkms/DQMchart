@@ -174,14 +174,28 @@ function SavedToast({
   }, [paused, tick, match.id, duration]);
 
   // Esc で閉じる（フォーカスがトーストの外にあっても。ほかの部品が Esc を使ったときは閉じない）
+  // 日本語入力の変換を Esc で取り消しただけのときは閉じない
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
       closeRef.current();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  // フォーカスがトーストの外へ移ったら閉じる（Tab で先へ進んだ・次の相手の入力欄を押したなど）。
+  // 開いたままだと、画面の下に重なって、フォーカスした行や入力欄を隠すため。
+  // 閉じても移った先のフォーカスはそのまま（closeToast はトーストの中にあったときだけ動かす）
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const el = toastRef.current;
+      if (!el || !(e.target instanceof Node) || el.contains(e.target)) return;
+      closeRef.current();
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
   }, []);
 
   const names = match.opponents.map((o) => o.name).join('・');
@@ -193,9 +207,11 @@ function SavedToast({
       aria-label="保存した記録"
       className="fixed inset-x-3 z-30 mx-auto flex max-w-md flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl border p-3"
       style={{
-        bottom: 'calc(var(--bottom-nav-h) + 12px + var(--lift, 0px))',
+        // タブバーが無いとき（横向き・入力中）も、iPhone の画面下のホームバーには重ねない
+        bottom: 'calc(max(var(--bottom-nav-h), env(safe-area-inset-bottom)) + 12px + var(--lift, 0px))',
         // 横向きなど背の低い画面では、ヘッダーに潜らないよう中をスクロールさせる
-        maxHeight: 'calc(100dvh - var(--header-h) - var(--bottom-nav-h) - 24px - var(--lift, 0px))',
+        maxHeight:
+          'calc(100dvh - var(--header-h) - max(var(--bottom-nav-h), env(safe-area-inset-bottom)) - 24px - var(--lift, 0px))',
         background: 'var(--surface)',
         borderColor: 'var(--border)',
         boxShadow: 'var(--shadow-overlay)',
@@ -557,7 +573,8 @@ export function RecordPanel({
             </ul>
           )}
           {slotError && (
-            <p className="text-sm" style={{ color: 'var(--status-ng)' }} role="alert">
+            // 読み上げは announce() で行う（role="alert" も付けると同じ文が2回読まれる）
+            <p className="text-sm" style={{ color: 'var(--status-ng)' }}>
               {slotError}
             </p>
           )}

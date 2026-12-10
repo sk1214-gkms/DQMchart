@@ -120,7 +120,8 @@ export function DataPanel({
           </label>
         </div>
         {message && (
-          <p role="status" className="text-sm" style={{ color: message.ok ? 'var(--status-ok)' : 'var(--status-ng)' }}>
+          // 読み上げは announce() で行う（role="status" も付けると同じ文が2回読まれる）
+          <p className="text-sm" style={{ color: message.ok ? 'var(--status-ok)' : 'var(--status-ng)' }}>
             {message.text}
           </p>
         )}

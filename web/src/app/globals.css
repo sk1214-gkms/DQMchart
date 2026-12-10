@@ -499,6 +499,168 @@ label:has(> input.sr-only:focus-visible) {
     color: var(--action);
     text-decoration-color: var(--action);
   }
+
+  /*
+   * ホームのウィンドウ（components/HomeHero.tsx）。DQ のメッセージウィンドウの見立てで、
+   * ヘッダーと同じ紺の地の内側に、白い角丸の線を1本引く。
+   * 地は brand-900 〜 brand-700 寄りの紺なので、白い文字は 80% でもどこでも 7:1 以上取れる。
+   * グラデーションはヘッダーとここ（ホームのヒーロー）だけ
+   */
+  .dq-window {
+    border-radius: 1.25rem;
+    padding: 5px;
+    color: #ffffff;
+    background: linear-gradient(
+      150deg,
+      var(--brand-900),
+      color-mix(in srgb, var(--brand-700) 75%, var(--brand-900))
+    );
+    box-shadow: var(--shadow-raised);
+  }
+
+  .dq-window-inner {
+    border: 2px solid #ffffff;
+    border-radius: calc(1.25rem - 5px);
+  }
+
+  /* ドット文字。ウィンドウの中だけで使う。太字にすると点が潰れるので太さは付けない */
+  .dq-dot {
+    font-family:
+      var(--font-dot), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic",
+      Meiryo, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  /* 系統の丸は紺の地に沈む色（ゾンビ系など）もあるので、白い縁で地から切り離す */
+  .dq-window .family-chip {
+    box-shadow: 0 0 0 2px #ffffff;
+  }
+
+  /* 配合の筆算：記号（＋）／系統の丸／名前 の3列。行は subgrid で列をそろえる */
+  .dq-sum {
+    display: grid;
+    grid-template-columns: 1.5rem auto minmax(0, 1fr);
+    column-gap: 0.75rem;
+    row-gap: 0.625rem;
+    align-items: center;
+  }
+
+  .dq-sum-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  /* 親2体の下に引く線。見本が出たとき（変わったとき）に左から引く */
+  .dq-rule {
+    grid-column: 1 / -1;
+    height: 2px;
+    background: #ffffff;
+    transform-origin: left center;
+    animation: dq-rule 280ms ease-out 120ms both;
+  }
+
+  /* 線を引き終えてから子が現れる（配合の光のように一瞬明るく出る） */
+  .dq-born {
+    animation: dq-born 480ms ease-out 400ms both;
+  }
+
+  @keyframes dq-rule {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes dq-born {
+    0% {
+      opacity: 0;
+      filter: brightness(2.4);
+    }
+    55% {
+      opacity: 1;
+      filter: brightness(1.5);
+    }
+    100% {
+      opacity: 1;
+      filter: none;
+    }
+  }
+
+  /* 動きを減らす設定では、待ち時間も含めて動きをなくす（最初から全部見せる） */
+  @media (prefers-reduced-motion: reduce) {
+    .dq-rule,
+    .dq-born {
+      animation: none;
+    }
+  }
+
+  /*
+   * ウィンドウの中の操作（DQ のコマンド選択の見立て）。
+   * 指しているコマンドの左に ▶ のカーソルを出す。何も指していないときは先頭のコマンドに置いておく。
+   * 押せる範囲は 44px を保つ
+   */
+  .dq-commands {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  /* 2行に折り返したときも ▶ は1行目に付ける（1行のときは 44px の中で上下の真ん中になる余白） */
+  .dq-command {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: flex-start;
+    min-height: var(--tap-target);
+    padding: 0.625rem 0.75rem 0.625rem 1.75rem;
+    line-height: 1.5rem;
+    word-break: auto-phrase;
+    border-radius: 0.5rem;
+    text-align: left;
+    color: #ffffff;
+    cursor: pointer;
+    transition-property: background-color;
+    transition-duration: 150ms;
+  }
+
+  .dq-command:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+
+  /* ドット絵の三角（5×9 の階段）。字体に ▶ が無くても形が変わらないよう、図形で描く */
+  .dq-command::before {
+    content: '';
+    position: absolute;
+    left: 0.625rem;
+    top: 1.375rem;
+    width: 0.5rem;
+    height: 0.9rem;
+    translate: 0 -50%;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 9'%3E%3Cpath d='M0 0h1v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-1z'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    opacity: 0;
+  }
+
+  .dq-command:hover::before,
+  .dq-command:focus-visible::before,
+  .dq-commands:not(:has(.dq-command:hover, .dq-command:focus-visible)) > li:first-child > .dq-command::before {
+    opacity: 1;
+  }
+}
+
+/* 強制カラーでは、▶ のカーソル（背景色で描いた図形）を文字色で塗る */
+@media (forced-colors: active) {
+  .dq-command::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 /* React Flow のキャンバス内はタッチ操作（パン・ピンチズーム）を優先する */

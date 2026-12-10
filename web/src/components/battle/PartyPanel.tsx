@@ -207,7 +207,8 @@ function PartyEditor({
         onSubmitEmpty={() => saveRef.current?.focus()}
       />
       {error && (
-        <p className="text-sm" style={{ color: 'var(--status-ng)' }} role="alert">
+        // 読み上げは announce() で行う（role="alert" も付けると同じ文が2回読まれる）
+        <p className="text-sm" style={{ color: 'var(--status-ng)' }}>
           {error}
         </p>
       )}

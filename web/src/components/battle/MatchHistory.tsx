@@ -1,7 +1,7 @@
 'use client';
 // 直近の記録の一覧。行を押すと開いて、勝ち負け・負けた理由・メモを後から直せる（消すのもここ）。
 // 保存の直後ならトーストでも直せるが、トーストが消えたあとや、あとで思い出したときのために置く。
-import { useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Icon } from '@/components/Icon';
 import { ResultBadge, formatPlayedAt, rankLabel } from '@/components/battle/MatchParts';
@@ -26,18 +26,26 @@ function matchLabel(m: MatchRecord): string {
   return `${formatPlayedAt(m.playedAt)} の記録（${m.opponents.map((o) => o.name).join('・')}）`;
 }
 
+/** 並びは問わず、同じ理由がそろっているか */
+function sameTags(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((t) => b.includes(t));
+}
+
 function MatchEditor({
   match,
   id,
   onSave,
   onCancel,
   onDelete,
+  onDirtyChange,
 }: {
   match: MatchRecord;
   id: string;
   onSave: (edit: MatchEdit) => void;
   onCancel: () => void;
   onDelete: () => void;
+  /** 保存前の直しかけがあるか（閉じるときに、捨ててよいか確かめるため） */
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [result, setResult] = useState<BattleResult>(match.result);
   // 勝ちに切り替えても、負けに戻したときのために理由は覚えておく（保存するときに勝ちなら外す）
@@ -49,8 +57,20 @@ function MatchEditor({
   // 読み込んだ記録に、いまの候補に無い理由が付いていれば、それも外せるように並べる
   const tagChoices = [...LOSS_TAGS, ...match.tags.filter((t) => !(LOSS_TAGS as readonly string[]).includes(t))];
 
+  const dirty =
+    result !== match.result ||
+    !sameTags(result === 'lose' ? tags : [], match.result === 'lose' ? match.tags : []) ||
+    memo.trim() !== match.memo.trim();
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  // 閉じたら（保存・やめる・削除のどれでも）直しかけは無くなる
+  useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Escape') return;
+    // 日本語入力の変換を Esc で取り消しただけのときは閉じない（メモを打っている途中で消えないように）
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     e.preventDefault();
     onCancel();
   };
@@ -157,6 +177,12 @@ export function MatchHistory({
   const listRef = useRef<HTMLUListElement>(null);
   const baseId = useId();
   const editorId = (id: string) => `${baseId}-edit-${id}`;
+  // 開いている行に、保存前の直しかけがあるか。閉じる・別の行を開くときに、捨ててよいか確かめる
+  const dirtyRef = useRef(false);
+  const setDirty = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+  }, []);
+  const canDiscard = () => !dirtyRef.current || window.confirm('直しかけの内容があります。保存せずに閉じますか？');
 
   const history = [...note.matches].sort((a, b) => b.playedAt.localeCompare(a.playedAt)).slice(0, HISTORY_SIZE);
   const partyName = (id: string | null) => note.parties.find((p) => p.id === id)?.name;
@@ -178,6 +204,12 @@ export function MatchHistory({
   const close = (m: MatchRecord) => {
     setOpenId(null);
     focusRow(m.id);
+  };
+
+  /** やめる・Esc。直しかけがあれば、捨ててよいか確かめてから閉じる */
+  const cancel = (m: MatchRecord) => {
+    if (!canDiscard()) return;
+    close(m);
   };
 
   const save = (m: MatchRecord, edit: MatchEdit) => {
@@ -220,7 +252,11 @@ export function MatchHistory({
                     data-match-row={m.id}
                     aria-expanded={open}
                     aria-controls={open ? editorId(m.id) : undefined}
-                    onClick={() => setOpenId(open ? null : m.id)}
+                    onClick={() => {
+                      // 開いている行を閉じる・別の行を開くと、今の直しかけは消える
+                      if (openId !== null && !canDiscard()) return;
+                      setOpenId(open ? null : m.id);
+                    }}
                     className="-mx-2 my-1 flex items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--surface-hover)]"
                   >
                     <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -256,8 +292,9 @@ export function MatchHistory({
                       match={m}
                       id={editorId(m.id)}
                       onSave={(edit) => save(m, edit)}
-                      onCancel={() => close(m)}
+                      onCancel={() => cancel(m)}
                       onDelete={() => remove(m, i)}
+                      onDirtyChange={setDirty}
                     />
                   )}
                 </li>

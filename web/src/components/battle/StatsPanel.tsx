@@ -6,6 +6,7 @@
 // 試合数が少ない相手の勝率はぶれるので、苦手な相手は3戦以上に限る。
 // 相手の行を押すと、その相手との試合（負けた理由・メモ）を開いて見られる。
 // 相手のサイズは、一覧の初期サイズではなく記録したサイズで出す（タネで L にした個体があるため）。
+import Link from 'next/link';
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/Icon';
@@ -166,6 +167,14 @@ function OpponentMatches({ name, list }: { name: string; list: MatchRecord[] }) 
           新しい{shown.length}試合を出しています（全{list.length}試合）。
         </p>
       )}
+      {/* 対策を考えるときに、相手の特性・耐性・スキルをすぐ見られるように（じてんに無い名前なら検索結果が出る） */}
+      <Link
+        href={`/dqm4?q=${encodeURIComponent(name)}&v=${encodeURIComponent(`monster:${name}`)}`}
+        className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-medium text-[var(--action)]"
+      >
+        {name}の特性・耐性をじてんで見る
+        <Icon name="chevron-right" className="h-4 w-4" />
+      </Link>
     </div>
   );
 }

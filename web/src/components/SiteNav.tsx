@@ -1,7 +1,8 @@
 'use client';
 // サイト全体のナビゲーション。
 // - PC（640px 以上）: ヘッダーの中に横並び。今いる画面に下線。
-// - スマホ: 画面下に固定のタブバー（親指が届く位置）。主要な5画面だけ並べ、手動エディタはホームと PC から入る。
+// - スマホ: 画面下に固定のタブバー（親指が届く位置）。主要な5画面だけ並べる。
+//   DQM4（じてん・対戦ノート）を先頭に置き、過去作の配合ツールのうち「調べる」「エディタ」はホームと PC から入る。
 // 今いる画面には aria-current="page" を付ける（見た目だけでなく読み上げでも分かるように）。
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -15,15 +16,18 @@ interface NavItem {
   /** スマホのタブバー用の短い名前。無いものはタブバーに出さない */
   short?: string;
   icon: IconName;
+  /** DQM4 専用の画面か（PC のナビで、過去作の配合ツールとの間に区切りを入れる） */
+  dqm4?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
+  { href: '/dqm4', label: 'DQM4 じてん', short: 'じてん', icon: 'search', dqm4: true },
+  { href: '/battle', label: '対戦ノート', short: '対戦', icon: 'note', dqm4: true },
   { href: '/auto', label: '配合チャート', short: 'チャート', icon: 'tree' },
   { href: '/list', label: '図鑑', short: '図鑑', icon: 'book' },
-  { href: '/monster', label: '調べる', short: '調べる', icon: 'search' },
+  { href: '/monster', label: '調べる', icon: 'search' },
   { href: '/simulate', label: 'シミュレータ', short: 'シミュ', icon: 'flask' },
   { href: '/editor', label: 'エディタ', icon: 'pencil' },
-  { href: '/battle', label: '対戦ノート', short: '対戦', icon: 'note' },
 ];
 
 function isCurrent(pathname: string, href: string): boolean {
@@ -46,10 +50,15 @@ export function TopNav() {
     // スマホの横向き（landscape-short。globals.css で定義）も、下のタブバーをやめてここに並べる
     <nav aria-label="メインメニュー" className="hidden min-w-0 flex-1 sm:block landscape-short:block">
       <ul ref={listRef} className="flex items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none]">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.map((item, i) => {
           const current = isCurrent(pathname, item.href);
+          // DQM4 の画面と、過去作の配合ツールの間に区切りの線を入れる
+          const divider = i > 0 && NAV_ITEMS[i - 1].dqm4 && !item.dqm4;
           return (
-            <li key={item.href} className="shrink-0">
+            <li
+              key={item.href}
+              className={`shrink-0 ${divider ? 'ml-1.5 border-l border-white/25 pl-1.5' : ''}`}
+            >
               <Link
                 href={item.href}
                 aria-current={current ? 'page' : undefined}
