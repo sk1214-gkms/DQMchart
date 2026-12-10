@@ -1,0 +1,79 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram name="v1_データ収集の流れ_2026-12-10" id="quizdata-v1">
+    <mxGraphModel dx="1600" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2100" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- 見出し・凡例（text） -->
+        <mxCell id="T1" value="&lt;b&gt;手順1 名前の対応表（できている）&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;" vertex="1" parent="1"><mxGeometry x="40" y="0" width="420" height="30" as="geometry"/></mxCell>
+        <mxCell id="T2" value="&lt;b&gt;手順2 特性・サイズ・耐性・能力値（作業中）&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;" vertex="1" parent="1"><mxGeometry x="40" y="276" width="520" height="30" as="geometry"/></mxCell>
+        <mxCell id="T3" value="&lt;b&gt;手順3 クイズ用にまとめる（これから）&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=14;" vertex="1" parent="1"><mxGeometry x="1760" y="340" width="300" height="30" as="geometry"/></mxCell>
+        <mxCell id="LG" value="色：緑＝できている／灰の点線＝まだ作っていない／橙＝人の作業／紫＝データ／青＝スクリプト" style="text;html=1;align=left;verticalAlign=middle;fontSize=12;" vertex="1" parent="1"><mxGeometry x="40" y="860" width="760" height="30" as="geometry"/></mxCell>
+
+        <!-- 手順1 -->
+        <mxCell id="A1" value="作品ごとのデータ&lt;br&gt;src/data/titles/*.json&lt;br&gt;dqm4-monsters.json" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="40" y="90" width="240" height="80" as="geometry"/></mxCell>
+        <mxCell id="A2" value="make-name-readings.py&lt;br&gt;漢字の名前の読みがな表" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="340" y="20" width="220" height="60" as="geometry"/></mxCell>
+        <mxCell id="A3" value="build-aliases.mjs&lt;br&gt;表記ゆれをまとめる" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="620" y="100" width="240" height="60" as="geometry"/></mxCell>
+        <mxCell id="A4" value="judgments.csv&lt;br&gt;同じ／別の判定（人）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="340" y="200" width="220" height="60" as="geometry"/></mxCell>
+        <mxCell id="A5" value="monster-aliases.json&lt;br&gt;1553名 → 1499体" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="920" y="95" width="200" height="70" as="geometry"/></mxCell>
+
+        <mxCell id="eA12" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.2;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="A1" target="A2"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="310" y="106"/><mxPoint x="310" y="50"/></Array></mxGeometry></mxCell>
+        <mxCell id="eA23" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="A2" target="A3"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="590" y="50"/><mxPoint x="590" y="115"/></Array></mxGeometry></mxCell>
+        <mxCell id="eA13" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.625;exitDx=0;exitDy=0;entryX=0;entryY=0.75;entryDx=0;entryDy=0;" edge="1" parent="1" source="A1" target="A3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eA43" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.333;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="A4" target="A3"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="700" y="230"/></Array></mxGeometry></mxCell>
+        <mxCell id="eA35" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="A3" target="A5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- 手順2: 出典 -->
+        <mxCell id="B1" value="game-cap /dqm2/&lt;br&gt;イルルカ3DS・イルルカSP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="40" y="320" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="B2" value="game-cap /terry3ds/&lt;br&gt;テリワン3D・テリワンSP" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="40" y="400" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="B3" value="game-cap /dqmj2/&lt;br&gt;ジョーカー2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="40" y="480" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="B4" value="@wiki dqmj&lt;br&gt;ジョーカー1（能力値の上限だけ）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;" vertex="1" parent="1"><mxGeometry x="40" y="560" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="B5" value="家で取得（会社からは届かない）&lt;br&gt;DQM3・ジョーカー2プロ・3・3プロ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="40" y="640" width="260" height="56" as="geometry"/></mxCell>
+
+        <mxCell id="B6" value="fetch-pages.sh&lt;br&gt;&lt;br&gt;1枚ずつ・間隔をあけて取る&lt;br&gt;途中から再開できる" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="380" y="320" width="180" height="376" as="geometry"/></mxCell>
+        <mxCell id="B7" value="tools/.cache/&lt;br&gt;取ってきたページ&lt;br&gt;（git に入れない）" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="620" y="320" width="180" height="376" as="geometry"/></mxCell>
+
+        <mxCell id="eB1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.0745;entryDx=0;entryDy=0;" edge="1" parent="1" source="B1" target="B6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eB2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.287;entryDx=0;entryDy=0;" edge="1" parent="1" source="B2" target="B6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eB3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B3" target="B6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eB4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.713;entryDx=0;entryDy=0;" edge="1" parent="1" source="B4" target="B6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eB5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.926;entryDx=0;entryDy=0;" edge="1" parent="1" source="B5" target="B6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eB67" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B6" target="B7"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- 手順2: 取り込み -->
+        <mxCell id="C1" value="import-gamecap-dqm2.py&lt;br&gt;（できている）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="860" y="320" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="C2" value="テリワンの取り込み&lt;br&gt;（まだ作っていない）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1"><mxGeometry x="860" y="400" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="C3" value="ジョーカー2の取り込み&lt;br&gt;（まだ作っていない）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1"><mxGeometry x="860" y="480" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="C4" value="ジョーカー1の取り込み&lt;br&gt;（まだ作っていない）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1"><mxGeometry x="860" y="560" width="260" height="56" as="geometry"/></mxCell>
+        <mxCell id="C5" value="家で取った分の取り込み&lt;br&gt;（まだ作っていない）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1"><mxGeometry x="860" y="640" width="260" height="56" as="geometry"/></mxCell>
+
+        <mxCell id="eC1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.0745;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B7" target="C1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eC2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.287;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B7" target="C2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eC3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B7" target="C3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eC4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.713;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B7" target="C4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eC5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.926;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="B7" target="C5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="D1" value="src/data/details/&lt;br&gt;&amp;lt;作品&amp;gt;.json&lt;br&gt;&lt;br&gt;サイズ・能力値&lt;br&gt;特性・耐性" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="1180" y="320" width="220" height="376" as="geometry"/></mxCell>
+        <mxCell id="D2" value="src/data/dqm4/monsters.json&lt;br&gt;（別の作業「DQM4 じてん」）" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1"><mxGeometry x="1180" y="740" width="220" height="70" as="geometry"/></mxCell>
+
+        <mxCell id="eD1" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.0745;entryDx=0;entryDy=0;" edge="1" parent="1" source="C1" target="D1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eD2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.287;entryDx=0;entryDy=0;" edge="1" parent="1" source="C2" target="D1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eD3" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="C3" target="D1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eD4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.713;entryDx=0;entryDy=0;" edge="1" parent="1" source="C4" target="D1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eD5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.926;entryDx=0;entryDy=0;" edge="1" parent="1" source="C5" target="D1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <!-- 手順3 -->
+        <mxCell id="E1" value="クイズ用の統合データ&lt;br&gt;（まだ作っていない）&lt;br&gt;&lt;br&gt;1体＝1行、作品ごとの値を並べる" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1"><mxGeometry x="1480" y="400" width="240" height="120" as="geometry"/></mxCell>
+        <mxCell id="F1" value="手入力（人）&lt;br&gt;本家DQの初登場作品・色違いグループ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="1780" y="430" width="260" height="60" as="geometry"/></mxCell>
+        <mxCell id="G1" value="クイズ画面&lt;br&gt;モード1（アキネイター）・モード2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;" vertex="1" parent="1"><mxGeometry x="1480" y="860" width="240" height="60" as="geometry"/></mxCell>
+
+        <mxCell id="eE1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="A5" target="E1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1600" y="130"/></Array></mxGeometry></mxCell>
+        <mxCell id="eE2" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=1;exitY=0.372;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="D1" target="E1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eE3" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.25;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="D2" target="E1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1540" y="775"/></Array></mxGeometry></mxCell>
+        <mxCell id="eE4" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="F1" target="E1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="eE5" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;exitX=0.75;exitY=1;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="E1" target="G1"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

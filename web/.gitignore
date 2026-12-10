@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 攻略サイトから取ってきたページ（取り込みの入力。配布しない）
+/tools/.cache/
