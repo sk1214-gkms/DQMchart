@@ -7,10 +7,11 @@
 // - 特性: 持っているモンスター（使える条件）・覚えるスキル
 // - モンスター: スキル・特性・耐性・入手場所・配合・親にして作れるもの
 import type { MouseEvent, ReactNode, Ref } from 'react';
+import Link from 'next/link';
 import { useId, useState } from 'react';
 import { FamilyMark } from '@/components/MonsterBadges';
-import { FAMILY_LABEL, KIND_LABEL, traitWhen, unpackResist } from '@/lib/dqm4/dictionary';
-import type { Dq4Dictionary, ResistItem, SkillUse } from '@/lib/dqm4/dictionary';
+import { FAMILY_LABEL, KIND_LABEL, traitHoldersBySize, traitWhen, unpackResist } from '@/lib/dqm4/dictionary';
+import type { Dq4Dictionary, ResistItem, SkillUse, TraitHolder } from '@/lib/dqm4/dictionary';
 import type { Dq4Kind, Dq4Monster, Dq4Move, Dq4Parent, Dq4Skill, Dq4Trait } from '@/lib/dqm4/types';
 
 /** 同じ画面の中で別の項目へ移る（URL を足して、戻るで前の項目に戻れるようにする） */
@@ -18,6 +19,19 @@ export type Go = (kind: Dq4Kind, name: string) => void;
 
 export function entryHref(kind: Dq4Kind, name: string): string {
   return `/dqm4?v=${kind}:${encodeURIComponent(name)}`;
+}
+
+/** 「対戦PTを組む」画面（/dqm4/build）。特性を渡すと、その特性を持つモンスターを比べるところから始まる */
+export function buildHref(trait?: string): string {
+  return trait ? `/dqm4/build?t=${encodeURIComponent(trait)}` : '/dqm4/build';
+}
+
+/** 「特技からスキルを探す」画面（/dqm4/by-moves）を、特技を選んだ状態で開く */
+export function byMovesHref(moves: string[], mode: 'and' | 'or' = 'and'): string {
+  const p = new URLSearchParams(moves.map((m) => ['m', m]));
+  if (mode === 'or') p.set('op', 'or');
+  const s = p.toString();
+  return s ? `/dqm4/by-moves?${s}` : '/dqm4/by-moves';
 }
 
 /** 修飾キー付きのクリック（新しいタブで開くなど）はブラウザに任せる */
@@ -243,6 +257,9 @@ export function MoveView({
       />
       <Section title="覚えるスキル" count={uses.length}>
         {uses.length > 0 ? <SkillUses dict={dict} uses={uses} go={go} /> : <Empty>このデータには、覚えるスキルが載っていません。</Empty>}
+        <Link href={byMovesHref([move.name])} className="btn btn-outline self-start text-sm">
+          ほかの特技も一緒に覚えるスキルを探す
+        </Link>
       </Section>
       <Source dict={dict} path={`ability/${move.slug}.html`} />
     </article>
@@ -376,6 +393,24 @@ export function SkillView({
 
 // ---------------------------------------------------------------- 特性
 
+/** 特性を持つモンスターを、使えるようになるレベルごとにまとめて出す */
+function HolderGroups({ list, go }: { list: TraitHolder[]; go: Go }) {
+  const groups = new Map<number, Dq4Monster[]>();
+  for (const h of list) groups.set(h.lv, [...(groups.get(h.lv) ?? []), h.monster]);
+  return (
+    <>
+      {[...groups].map(([lv, monsters]) => (
+        <div key={lv} className="flex flex-col gap-1.5">
+          <h4 className="text-xs font-semibold text-[var(--muted)]">
+            {traitWhen(lv, false)} <span className="font-normal tabular-nums">{monsters.length}体</span>
+          </h4>
+          <MoreList items={monsters} limit={24} render={(shown) => <MonsterChips list={shown} go={go} />} />
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function TraitView({
   dict,
   trait,
@@ -387,14 +422,8 @@ export function TraitView({
   go: Go;
   headingRef: Ref<HTMLHeadingElement>;
 }) {
-  const holders = dict.traitMonsters.get(trait.name) ?? [];
+  const { both, largeOnly } = traitHoldersBySize(dict, trait.name);
   const uses = dict.traitSkills.get(trait.name) ?? [];
-  // 使える条件ごとにまとめる（はじめから → Lv.20 → … → L サイズのとき）
-  const groups = new Map<string, Dq4Monster[]>();
-  for (const h of holders) {
-    const key = traitWhen(h.lv, h.l);
-    groups.set(key, [...(groups.get(key) ?? []), h.monster]);
-  }
   return (
     <article className="flex flex-col gap-5">
       <Header kind="trait" name={trait.name} headingRef={headingRef} badges={<span className="badge">{trait.cat}</span>}>
@@ -405,18 +434,41 @@ export function TraitView({
           <SkillUses dict={dict} uses={uses} go={go} />
         </Section>
       )}
-      <Section title="持っているモンスター" count={holders.length}>
-        {holders.length === 0 && <Empty>はじめから・レベルで覚えるモンスターはいません。</Empty>}
-        {[...groups].map(([when, list]) => (
-          <div key={when} className="flex flex-col gap-1.5">
-            <h4 className="text-xs font-semibold text-[var(--muted)]">
-              {when}
-              {when.includes('（L）') && <span className="font-normal">＝L サイズのとき</span>}
-            </h4>
-            <MoreList items={list} limit={24} render={(shown) => <MonsterChips list={shown} go={go} />} />
-          </div>
-        ))}
-      </Section>
+      {trait.acc && (
+        <Section title="アクセサリーに付けられる">
+          <p className="text-sm">
+            アクセサリー強化屋で <span className="font-bold tabular-nums">{trait.acc.gold.toLocaleString('ja-JP')}G</span> と、
+            {trait.acc.mats.map(([name, n], i) => (
+              <span key={name} className="whitespace-nowrap">
+                {i > 0 && '・'}
+                {name}
+                <span className="font-bold tabular-nums">×{n}</span>
+              </span>
+            ))}
+          </p>
+          <p className="text-xs text-[var(--muted)]">強化は1つのアクセサリーに2回まで。付けた特性は外せません。</p>
+        </Section>
+      )}
+      {both.length + largeOnly.length === 0 ? (
+        <Section title="持っているモンスター" count={0}>
+          <Empty>
+            この特性を持つモンスターはいません
+            {trait.acc ? '（アクセサリーに付けて使う）' : uses.length > 0 ? '（スキルで覚える）' : ''}。
+          </Empty>
+        </Section>
+      ) : (
+        <>
+          <Link href={buildHref(trait.name)} className="btn btn-outline self-start text-sm">
+            ほかの特性・ステータスで比べて選ぶ
+          </Link>
+          <Section title="S でも L でも使えるモンスター" count={both.length}>
+            {both.length > 0 ? <HolderGroups list={both} go={go} /> : <Empty>いません。</Empty>}
+          </Section>
+          <Section title="L サイズのときだけ使えるモンスター" count={largeOnly.length}>
+            {largeOnly.length > 0 ? <HolderGroups list={largeOnly} go={go} /> : <Empty>いません。</Empty>}
+          </Section>
+        </>
+      )}
       <Source dict={dict} path={`trait/${trait.slug}.html`} />
     </article>
   );
@@ -456,6 +508,54 @@ function Resist({ items }: { items: ResistItem[] }) {
       </dl>
       <p className="text-xs text-[var(--muted)]">書いていないものは「普通」（数字は耐性の値）。</p>
     </div>
+  );
+}
+
+const STAT_LABELS = ['最大HP', '最大MP', '攻撃力', '守備力', 'すばやさ', 'かしこさ'];
+
+/** 基礎値と、S・L サイズにしたときの能力の上限を並べる */
+function Stats({ monster }: { monster: Dq4Monster }) {
+  const base = Object.values(monster.cap);
+  const s = monster.capS ?? base;
+  const l = monster.capL;
+  const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const rows = [...STAT_LABELS.map((label, i) => [label, base[i], s[i], l?.[i]] as const), ['合計', sum(base), sum(s), l && sum(l)] as const];
+  return (
+    <>
+      <table className="w-full max-w-md text-sm">
+        <thead>
+          <tr className="border-b border-[var(--border)] text-xs text-[var(--muted)]">
+            <th scope="col" className="py-1.5 text-left font-normal">
+              能力
+            </th>
+            <th scope="col" className="py-1.5 text-right font-semibold text-[var(--foreground)]">
+              基礎値
+            </th>
+            <th scope="col" className="py-1.5 text-right font-normal">
+              S の上限
+            </th>
+            <th scope="col" className="py-1.5 text-right font-normal">
+              L の上限
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[var(--border)] tabular-nums">
+          {rows.map(([label, b, sv, lv]) => (
+            <tr key={label}>
+              <th scope="row" className="py-1.5 text-left font-normal">
+                {label}
+              </th>
+              <td className="py-1.5 text-right font-bold">{b.toLocaleString('ja-JP')}</td>
+              <td className="py-1.5 text-right">{sv.toLocaleString('ja-JP')}</td>
+              <td className="py-1.5 text-right">{lv?.toLocaleString('ja-JP') ?? '―'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-xs text-[var(--muted)]">
+        性格・＋値・配合の系統ボーナスは入れていない値。「1～2回行動」などを使えるサイズでは、その分だけ上限が下がる。
+      </p>
+    </>
   );
 }
 
@@ -665,17 +765,11 @@ export function MonsterView({
         </Section>
       )}
 
-      <Section title="能力の上限（S サイズ・性格補正なし）">
-        <Facts
-          items={[
-            ['HP', monster.cap.hp],
-            ['MP', monster.cap.mp],
-            ['攻撃', monster.cap.attack],
-            ['守備', monster.cap.defense],
-            ['素早さ', monster.cap.speed],
-            ['賢さ', monster.cap.wisdom],
-          ]}
-        />
+      <Section title="基礎値と能力の上限">
+        <Stats monster={monster} />
+        <Link href={`/dqm4/lineage?m=${encodeURIComponent(monster.name)}`} className="btn btn-outline self-start text-sm">
+          系統ボーナスで上限を上げる
+        </Link>
       </Section>
       <Source dict={dict} path={`monster/${monster.slug}.html`} />
     </article>

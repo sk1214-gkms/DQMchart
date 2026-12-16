@@ -9,6 +9,7 @@
 // スマホは「検索結果」か「1件の中身」のどちらかを出し、PC は左に結果・右に中身を並べる。
 import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Icon } from '@/components/Icon';
 import { announce } from '@/lib/announce';
@@ -19,7 +20,7 @@ import type { Dq4Kind } from '@/lib/dqm4/types';
 import { getKey, setKey, subscribeKey } from '@/lib/localStore';
 import { Browse, ResultList, entryKey } from './results';
 import type { EntryRef } from './results';
-import { MonsterView, MoveView, SkillView, TraitView } from './views';
+import { MonsterView, MoveView, SkillView, TraitView, buildHref, byMovesHref } from './views';
 import type { Go } from './views';
 
 const KINDS: Dq4Kind[] = ['monster', 'skill', 'move', 'trait'];
@@ -442,6 +443,36 @@ function Home({
             </li>
           ))}
         </ul>
+        <Link
+          href={buildHref()}
+          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--action)] bg-white px-3 py-2 transition-colors hover:bg-[var(--surface-hover)]"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">対戦PTを組む</span>
+            <span className="text-xs text-[var(--muted)]">特性 → モンスターを比べる → スキル → 手に入れ方 → 系統ボーナス</span>
+          </span>
+          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
+        </Link>
+        <Link
+          href="/dqm4/speed"
+          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">行動順を調べる</span>
+            <span className="text-xs text-[var(--muted)]">乱数を入れても、サポート役が必ず先に動けるか</span>
+          </span>
+          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
+        </Link>
+        <Link
+          href={byMovesHref([])}
+          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">特技からスキルを探す</span>
+            <span className="text-xs text-[var(--muted)]">欲しい特技を複数選んで、すべて／どれか覚えるスキルを出す</span>
+          </span>
+          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
+        </Link>
       </section>
       <p className="text-xs text-[var(--muted)]">
         データは攻略サイト Game-Cap から事実（名前・ポイント・MP・耐性・出現場所・配合）だけを集めたものです（{dict.data.fetched}

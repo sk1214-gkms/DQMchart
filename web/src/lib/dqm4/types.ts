@@ -30,6 +30,8 @@ export interface Dq4Trait {
   cat: string;
   kana?: string;
   sum?: string;
+  /** アクセサリー強化でつけられるときの、必要なゴールドと素材（名前・個数） */
+  acc?: { gold: number; mats: [string, number][] };
 }
 
 /** スキルの1段（累計 pt で覚える特技・効果） */
@@ -50,6 +52,15 @@ export interface Dq4Evolution {
   need: number | null;
 }
 
+export interface Dq4SkillWay {
+  /** 証：通信ショップ・証：他国マスター・証：強敵・タマゴ・スカウトパーク など */
+  how: string;
+  /** 曜日・相手の名前 など */
+  at?: string;
+  /** 値段・場所 など */
+  note?: string;
+}
+
 export interface Dq4Skill {
   slug: string;
   name: string;
@@ -60,6 +71,8 @@ export interface Dq4Skill {
   shou: boolean;
   stages?: Dq4Stage[];
   from?: Dq4Evolution[];
+  /** 証の入手元・タマゴなど（モンスターが持つもの・進化のほかの手に入れ方） */
+  ways?: Dq4SkillWay[];
   kana?: string;
 }
 
@@ -107,8 +120,15 @@ export interface Dq4Monster {
   fam: string;
   /** 配合で生まれるときのサイズ */
   size: string;
-  /** S サイズ・性格補正なし・＋値なしの能力の上限 */
+  /** 基礎値（種族ごとの能力の上限のもと。性格・＋値・系統ボーナス・行動回数の特性の補正を入れる前） */
   cap: { hp: number; mp: number; attack: number; defense: number; speed: number; wisdom: number };
+  /** S サイズの能力の上限（HP・MP・攻撃・守備・素早さ・賢さ）。基礎値と同じなら無い */
+  capS?: number[];
+  /** L サイズの能力の上限（並びは capS と同じ） */
+  capL?: number[];
+  /** 行動回数の特性などで下がる倍率（能力ごと。並びは capS と同じ）。下がらなければ無い */
+  rateS?: number[];
+  rateL?: number[];
   get?: Dq4Get[];
   /** はじめから持つスキル */
   skill?: string;

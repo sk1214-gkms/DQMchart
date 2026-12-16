@@ -1,7 +1,7 @@
 // DQM4 じてんの検索と逆引き（src/lib/dqm4/dictionary.ts）を、小さな作りもののデータで確かめる。
 // 実データの中身（件数・名前のつながり）は dqm4-data.test.ts で確かめる。
 import { describe, expect, it } from 'vitest';
-import { buildDictionary, search, traitWhen } from '@/lib/dqm4/dictionary';
+import { buildDictionary, search, skillsByMoves, traitHoldersBySize, traitWhen } from '@/lib/dqm4/dictionary';
 import type { Dq4Data, Dq4Monster } from '@/lib/dqm4/types';
 
 const cap = { hp: 1, mp: 1, attack: 1, defense: 1, speed: 1, wisdom: 1 };
@@ -140,7 +140,34 @@ describe('検索', () => {
   });
 });
 
+describe('特技からスキルを探す', () => {
+  const names = (moves: string[], mode: 'and' | 'or') => skillsByMoves(dict, moves, mode).map((m) => m.skill.name);
+
+  it('すべて覚える（AND）は、選んだ特技を1つのスキルで全部覚えるものだけ', () => {
+    expect(names(['メラゾーマ', '灼熱斬'], 'and')).toEqual(['火の極意']);
+    expect(names(['メラゾーマ'], 'and')).toEqual(['火の心', '闇の爆炎SP', '火の極意']);
+  });
+
+  it('どれか覚える（OR）は1つでも覚えるもの。多く覚える順 → 少ない pt で覚える順', () => {
+    const r = skillsByMoves(dict, ['灼熱斬', 'メラゾーマ', 'メラ'], 'or');
+    expect(r.map((m) => `${m.skill.name}:${m.hits.length}`)).toEqual(['火の極意:3', '火の心:1', '闇の爆炎SP:1']);
+    expect(r[0].hits.map((h) => `${h.name}${h.pt}`)).toEqual(['メラ3', 'メラゾーマ40', '灼熱斬60']);
+  });
+
+  it('同じ特技を2回渡しても1つと数え、知らない特技・空の選択は無視する', () => {
+    expect(names(['灼熱斬', '灼熱斬', 'ない特技'], 'and')).toEqual(['火の極意']);
+    expect(names([], 'and')).toEqual([]);
+    expect(names(['ない特技'], 'or')).toEqual([]);
+  });
+});
+
 describe('逆引き', () => {
+  it('特性を持つモンスターを、S でも L でも使えるものと L だけのものに分ける', () => {
+    const { both, largeOnly } = traitHoldersBySize(dict, 'ねむりブレイク大');
+    expect(both.map((h) => h.monster.name)).toEqual(['メラゴースト', 'スライム']);
+    expect(largeOnly.map((h) => h.monster.name)).toEqual(['メラゴースト']);
+  });
+
   it('特技 → 覚えるスキル（早く覚える順）', () => {
     expect(dict.moveSkills.get('メラゾーマ')?.map((u) => `${u.skill.name}:${u.pt}`)).toEqual([
       '火の心:10',

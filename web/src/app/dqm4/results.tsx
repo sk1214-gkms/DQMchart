@@ -3,7 +3,7 @@
 // 行には「押さなくても答えが分かる」ことを1行で出す（特技なら覚えるスキルと pt、特性なら効果）。
 import { useId, useState } from 'react';
 import { FamilyMark } from '@/components/MonsterBadges';
-import { FAMILY_LABEL, KIND_LABEL } from '@/lib/dqm4/dictionary';
+import { FAMILY_LABEL, KIND_LABEL, traitHoldersBySize } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
 import type { Dq4Kind } from '@/lib/dqm4/types';
 import { EntryLink } from './views';
@@ -58,8 +58,18 @@ function describe(dict: Dq4Dictionary, { kind, name }: EntryRef): { meta: string
   }
   const t = dict.traits.get(name);
   if (!t) return { meta: '' };
-  const holders = dict.traitMonsters.get(name)?.length ?? 0;
-  return { meta: [t.cat, holders > 0 && `持つモンスター ${holders}体`].filter(Boolean).join('・'), sub: t.sum };
+  const { both, largeOnly } = traitHoldersBySize(dict, name);
+  return {
+    meta: [
+      t.cat,
+      both.length > 0 && `S・L ${both.length}体`,
+      largeOnly.length > 0 && `L だけ ${largeOnly.length}体`,
+      t.acc && 'アクセサリー可',
+    ]
+      .filter(Boolean)
+      .join('・'),
+    sub: t.sum,
+  };
 }
 
 export function ResultList({
@@ -124,6 +134,8 @@ export function ResultList({
 /** 種類ごとの一覧（検索欄が空のとき）。分類で絞り込める */
 export function Browse({ dict, kind, go, activeKey }: { dict: Dq4Dictionary; kind: Dq4Kind; go: Go; activeKey?: string }) {
   const [cat, setCat] = useState<string | null>(null);
+  // 特性の一覧だけ: アクセサリーに付けられるものに絞る
+  const [accOnly, setAccOnly] = useState(false);
   const labelId = useId();
   const all: { name: string; cat: string }[] =
     kind === 'monster'
@@ -134,7 +146,7 @@ export function Browse({ dict, kind, go, activeKey }: { dict: Dq4Dictionary; kin
           ? dict.data.moves.map((m) => ({ name: m.name, cat: m.cat }))
           : dict.data.traits.map((t) => ({ name: t.name, cat: t.cat }));
   const cats = [...new Set(all.map((x) => x.cat).filter(Boolean))];
-  const shown = cat ? all.filter((x) => x.cat === cat) : all;
+  const shown = all.filter((x) => (!cat || x.cat === cat) && (kind !== 'trait' || !accOnly || dict.traits.get(x.name)?.acc));
   return (
     <div className="flex flex-col gap-2">
       {/* 上の種類のボタンと見分けられるよう、「分類」と見える見出しを付ける */}
@@ -151,6 +163,11 @@ export function Browse({ dict, kind, go, activeKey }: { dict: Dq4Dictionary; kin
           </button>
         ))}
       </div>
+      {kind === 'trait' && (
+        <button type="button" className="chip-toggle self-start" aria-pressed={accOnly} onClick={() => setAccOnly(!accOnly)}>
+          アクセサリーに付けられるものだけ
+        </button>
+      )}
       <p className="text-xs tabular-nums text-[var(--muted)]">{shown.length}件</p>
       <ResultList dict={dict} items={shown.map((x) => ({ kind, name: x.name }))} go={go} activeKey={activeKey} showKind={false} />
     </div>

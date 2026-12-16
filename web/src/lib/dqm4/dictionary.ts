@@ -234,6 +234,47 @@ export function search(dict: Dq4Dictionary, query: string, kind?: Dq4Kind | null
   return { hits: all.slice(0, limit), counts };
 }
 
+/** 選んだ特技のうち、このスキルで覚えるもの */
+export interface SkillMatch {
+  skill: Dq4Skill;
+  /** 覚える特技（pt の小さい順） */
+  hits: { name: string; pt: number; power?: string }[];
+}
+
+/**
+ * 選んだ特技からスキルを探す。
+ * and: 選んだ特技を1つのスキルですべて覚えるもの ／ or: どれか1つでも覚えるもの
+ * 並びは、覚える数の多い順 → 全部覚えるまでの pt が少ない順 → 読みの五十音順
+ */
+export function skillsByMoves(dict: Dq4Dictionary, names: string[], mode: 'and' | 'or'): SkillMatch[] {
+  const wanted = [...new Set(names)].filter((n) => dict.moves.has(n));
+  if (wanted.length === 0) return [];
+  const found = new Map<string, SkillMatch>();
+  for (const name of wanted) {
+    for (const u of dict.moveSkills.get(name) ?? []) {
+      const m = found.get(u.skill.name) ?? { skill: u.skill, hits: [] };
+      // 同じスキルで2回覚えることがあっても、早いほうだけ数える（moveSkills は pt の小さい順）
+      if (!m.hits.some((h) => h.name === name)) m.hits.push({ name, pt: u.pt, power: u.power });
+      found.set(u.skill.name, m);
+    }
+  }
+  const list = [...found.values()].filter((m) => mode === 'or' || m.hits.length === wanted.length);
+  for (const m of list) m.hits.sort((a, b) => a.pt - b.pt);
+  const need = (m: SkillMatch) => m.hits[m.hits.length - 1].pt;
+  return list.sort(
+    (a, b) =>
+      b.hits.length - a.hits.length ||
+      need(a) - need(b) ||
+      (a.skill.kana ?? a.skill.name).localeCompare(b.skill.kana ?? b.skill.name, 'ja'),
+  );
+}
+
+/** 特性を持っているモンスターを、使えるサイズで分ける（S で使える特性は L でも使える。L だけの特性は S では使えない） */
+export function traitHoldersBySize(dict: Dq4Dictionary, name: string): { both: TraitHolder[]; largeOnly: TraitHolder[] } {
+  const all = dict.traitMonsters.get(name) ?? [];
+  return { both: all.filter((h) => !h.l), largeOnly: all.filter((h) => h.l) };
+}
+
 export interface ResistItem {
   key: string;
   label: string;

@@ -2,7 +2,7 @@
 #
 # 使い方:  python -I -X utf8 tools/import-gamecap-dqm4.py <取ってきたHTMLのフォルダ> <説明文の書き出し先.json>
 #          （-I: 外から取ってきた HTML を読むので、作業フォルダの .py を読み込まない形で動かす）
-# 入力:    <フォルダ>/skills.html abilities.html traits.html monsters.html
+# 入力:    <フォルダ>/skills.html abilities.html traits.html monsters.html accessory-upgrade.html
 #          <フォルダ>/monster/<slug>.html（573体）  <フォルダ>/skill/<slug>.html（318件）
 #          tools/sources/dqm4/summaries.tsv（特技・特性の効果を、このアプリの言葉で短く書いたもの）
 # 出力:    src/data/dqm4/{monsters,skills,moves,traits}.json
@@ -41,6 +41,8 @@ FAMILY_ID = {
 RANKS = ["G", "F", "E", "D", "C", "B", "A", "S", "X"]
 # 耐性の項目（出典の表の並び）。データを小さくするため、この順の配列で持つ（src/lib/dqm4/types.ts の RESIST_KEYS と同じ）
 RESIST_KEYS = ["火", "水", "風", "地", "爆発", "氷結", "電撃", "光", "闇", "弱体化", "幻惑", "封じ", "MP吸収", "混乱", "眠り", "マヒ", "休み", "毒", "即死"]
+# L サイズで S より50高くなる項目（状態異常）
+RESIST_STATUS = {"混乱", "眠り", "マヒ", "休み", "毒", "即死"}
 # 効き方の名前 → 1文字（types.ts の RESIST_LABEL と同じ）
 RESIST_CODE = {"弱点": "弱", "普通": "普", "軽減": "軽", "激減": "激", "無効": "無", "回復": "回"}
 
@@ -175,7 +177,8 @@ def parse_monster_list(raw: Path) -> list[dict]:
     out = []
     for attrs, row in re.findall(r"<tr data-row([^>]*)>(.*?)</tr>", s, re.S):
         a = dict(re.findall(r'data-([a-z-]+)="([^"]*)"', attrs))
-        m = re.search(r'href="/dqm4/monster/([^"]+)\.html".*?<span>(.*?)</span>', row, re.S)
+        # 名前の書き方: 2026-12-16 は <span class="ml-nn">、2026-12-10 までは <span>
+        m = re.search(r'href="/dqm4/monster/([^"]+)\.html".*?<span(?: class="ml-nn")?>([^<]+)</span>', row, re.S)
         if not m:
             warn("モンスター一覧: 名前のない行")
             continue
@@ -184,6 +187,11 @@ def parse_monster_list(raw: Path) -> list[dict]:
             warn(f"モンスター一覧: 知らない系統「{fam}」（{text(m.group(2))}）")
         if a.get("rank") not in RANKS:
             warn(f"モンスター一覧: 知らないランク「{a.get('rank')}」（{text(m.group(2))}）")
+        # 能力の値: data-s="HP,MP,攻撃,守備,素早さ,賢さ,合計"（2026-12-10 までは data-s-hp などに分かれていた）
+        keys = ("hp", "mp", "attack", "defense", "speed", "wisdom")
+        nums = [int(x) for x in a.get("s", "").split(",") if x.isdigit()] or [int(a.get(f"s-{k}", 0) or 0) for k in keys]
+        if len(nums) < 6 or 0 in nums[:6] or (len(nums) > 6 and sum(nums[:6]) != nums[6]):
+            warn(f"モンスター一覧: 能力の値が読めない・合計が合わない（{text(m.group(2))}）{nums}")
         out.append(
             {
                 "no": int(a["no"]),
@@ -193,10 +201,28 @@ def parse_monster_list(raw: Path) -> list[dict]:
                 "rank": a.get("rank"),
                 "fam": FAMILY_ID.get(fam),
                 "size": a.get("size"),
-                # Sサイズ・性格補正なし・＋値なしのときの能力の上限
-                "cap": {k: int(a.get(f"s-{k}", 0) or 0) for k in ("hp", "mp", "attack", "defense", "speed", "wisdom")},
+                # 基礎値（種族ごとの能力の上限のもと。性格・＋値・系統ボーナス・行動回数の特性の補正を入れる前）
+                "cap": dict(zip(keys, nums)),
             }
         )
+    return out
+
+
+def parse_accessory(raw: Path) -> dict[str, dict]:
+    """アクセサリー強化でつけられる特性（必要なゴールドと素材）"""
+    s = read(raw / "accessory-upgrade.html")
+    out = {}
+    for card in re.findall(r'<article class="au-card"[^>]*>(.*?)</article>', s, re.S):
+        name = text(between(card, "<h4>", "</h4>"))
+        gold = re.search(r'class="au-gold">([\d,]+)G', card)
+        mats = re.findall(r'data-filter-set="([^"]+)".*?<b>×(\d+)</b>', card, re.S)
+        if not name or not gold or not mats:
+            warn(f"アクセサリー強化: 読めない特性「{name or text(card)[:30]}」")
+            continue
+        out[name] = {"gold": int(gold.group(1).replace(",", "")), "mats": [[html.unescape(m), int(n)] for m, n in mats]}
+    total = re.search(r"つけられる特性（(\d+)種）", s)
+    if not total or int(total.group(1)) != len(out):
+        warn(f"アクセサリー強化: ページの表記 {total.group(1) if total else '?'}種 と読めた {len(out)}種 が合わない")
     return out
 
 
@@ -244,6 +270,30 @@ def parse_skill_page(path: Path, name: str) -> list[dict]:
     if not stages:
         warn(f"スキル「{name}」: 覚える特技・効果が1つも読めない（確認中のスキル？）")
     return stages
+
+
+def parse_skill_ways(path: Path, name: str) -> tuple[list[dict], list[str]]:
+    """スキルの手に入れ方（証の入手元・タマゴなど）と、図鑑でこのスキルを持つモンスターの名前"""
+    s = read(path)
+    ways = []
+    for sec in re.findall(r"<section[^>]*>(.*?)</section>", s, re.S):
+        title = text(between(sec, "<h2>", "</h2>"))
+        if title == "このスキルの入手方法":
+            # 「タマゴ」「スカウトパーク」などの見出しだけ使う（説明の文は出典の言葉なので写さない）
+            ways += [{"how": text(t)} for t in re.findall(r'<span class="kind-tag[^"]*">(.*?)</span>', sec, re.S)]
+        elif title == "証から覚える":
+            for part in re.split(r"(?=<h3>)", sec)[1:]:
+                how = {"通信ショップで買う": "証：通信ショップ", "他国マスターからもらう": "証：他国マスター", "強敵を倒してもらう": "証：強敵"}.get(
+                    text(between(part, "<h3>", "</h3>"))
+                )
+                if not how:
+                    warn(f"スキル「{name}」: 知らない証の入手方法「{text(between(part, '<h3>', '</h3>'))}」")
+                    continue
+                for li in re.findall(r"<li>(.*?)</li>", between(part, '<ul class="skill-shou-list">', "</ul>"), re.S):
+                    at, note = text(between(li, '">', "</a>")), text(between(li, "<span>", "</span>")).removeprefix("出た場所：")
+                    ways.append({"how": how, "at": at, **({"note": note} if note else {})})
+    held = re.search(r"<h2>このスキルを持つモンスター（\d+種）</h2>(.*?)</section>", s, re.S)
+    return ways, [text(n) for n in re.findall(r"<span>(.*?)</span>", held.group(1))] if held else []
 
 
 def parse_monster_page(path: Path, name: str) -> dict:
@@ -332,10 +382,25 @@ def parse_monster_page(path: Path, name: str) -> dict:
         traits.append(t)
     out["traits"] = traits
 
+    # 能力の上限（S・L サイズ。性格・＋値・系統ボーナスなし）。基礎値にサイズと行動回数の特性の倍率を掛けた値だが、
+    # 端数の切り方で1ずれることがあるので、計算せずにページの値を使う
+    caps = re.search(r"data-sz-caps([^>]*)>", s)
+    nums = {k: json.loads(html.unescape(v)) for k, v in re.findall(r'data-(s|l|fb)="(\[.*?\])"(?=[ >]|$)', caps.group(1))} if caps else {}
+    if {"s", "l", "fb"} <= nums.keys():
+        out["base"], out["capS"], out["capL"] = nums["fb"][0], nums["s"], nums["l"]
+        # 行動回数の特性などで下がる倍率（能力ごと）。1倍だけなら持たない
+        for key, rate in (("rateS", nums["fb"][1]), ("rateL", nums["fb"][2])):
+            if any(r != 1 for r in rate):
+                out[key] = [round(r, 6) for r in rate]
+    else:
+        warn(f"{name}: S・L サイズの能力の上限が読めない")
+
     # 耐性（Sサイズ・Lサイズ。名前・効き方・数値）
     res = {}
     for size in ("s", "l"):
-        pane = between(s, f'<div class="res-pane res-pane-{size}">', '<div class="res-pane ') if size == "s" else between(s, '<div class="res-pane res-pane-l">', "</section>")
+        # ふだん L サイズのモンスターは L の欄が先、S の欄が後に並ぶ。どちらが先でも、次の欄の手前までで切る
+        # （欄をまたいで読むと、後の欄の値で上書きしてしまう）
+        pane = between(between(s, 'id="resist"', "</section>"), f'<div class="res-pane res-pane-{size}">', '<div class="res-pane ')
         vals = {}
         # L サイズの状態異常は値の後ろに「+50」の印（<small>）が付く。
         # 効き方の名前は数値だけでは決まらない（125 が「無効」のことも「回復」のこともある）ので、両方持つ
@@ -372,6 +437,12 @@ def pack_resist(res: dict, name: str) -> dict:
                 warn(f"{name}: 知らない効き方「{lv[0]}」")
                 continue
             diff[str(i)] = [RESIST_CODE[lv[0]], lv[1]]
+    # L サイズは状態異常6種だけが S より50高い。違っていたら読み間違いを疑う
+    for i, key in enumerate(RESIST_KEYS):
+        lv = res.get("L", {}).get(key)
+        want = s[key][1] + (50 if key in RESIST_STATUS else 0)
+        if not lv or lv[1] != want:
+            warn(f"{name}: L サイズの{key}の耐性が想定と違う（S {s[key][1]}・L {lv[1] if lv else 'なし'}）")
     if diff:
         packed["l"] = diff
     return packed
@@ -481,6 +552,7 @@ def main() -> None:
 
     # スキル: 覚える特技・効果と、進化のしかた
     missing_pages = []
+    holders: dict[str, list[str]] = {}
     for i, sk in enumerate(skills, 1):
         page = raw / "skill" / f"{sk['slug']}.html"
         if i % 50 == 0:
@@ -489,6 +561,9 @@ def main() -> None:
             missing_pages.append(f"skill/{sk['slug']}")
             continue
         sk["stages"] = parse_skill_page(page, sk["name"])
+        ways, holders[sk["name"]] = parse_skill_ways(page, sk["name"])
+        if ways:
+            sk["ways"] = ways
         if sk["slug"] in evo:
             sk["from"] = evo[sk["slug"]]
         r = reading(sk["name"], sk["slug"])
@@ -507,6 +582,12 @@ def main() -> None:
             missing_pages.append(f"monster/{m['slug']}")
             continue
         m.update(parse_monster_page(page, m["name"]))
+        base = list(m["cap"].values())
+        if m.pop("base", base) != base:
+            warn(f"{m['name']}: 基礎値が一覧とモンスターのページで違う")
+        # S の上限が基礎値と同じなら持たない（違うのは S でも行動回数の特性を持つモンスターと、HP の低いメタル系だけ）
+        if m.get("capS") == base:
+            del m["capS"]
 
     for x in moves + traits:
         r = reading(x["name"], x["slug"])
@@ -515,6 +596,29 @@ def main() -> None:
 
     # 名前のつながりを確かめる（つながらないものはレポートへ）
     dangling = []
+    # スキルのページの「持つモンスター」と、モンスターのページの「スキル」が同じか
+    for name, listed in holders.items():
+        mine = {m["name"] for m in mons if m.get("skill") == name}
+        if listed and mine and set(listed) != mine:
+            dangling.append(f"スキル「{name}」を持つモンスターが、スキルのページとモンスターのページで違う: {sorted(set(listed) ^ mine)}")
+    # どこからも手に入らないスキル
+    scout2 = {x for m in mons for x in m.get("scout2", [])}
+    for sk in skills:
+        if not any(m.get("skill") == sk["name"] for m in mons) and sk["name"] not in scout2 and not sk.get("from") and not sk.get("ways"):
+            dangling.append(f"スキル「{sk['name']}」の手に入れ方が出典に載っていない")
+    # アクセサリー強化でつけられる特性
+    accessory = parse_accessory(raw)
+    for t in traits:
+        if t["name"] in accessory:
+            t["acc"] = accessory[t["name"]]
+    for name in accessory:
+        if name not in trait_names:
+            dangling.append(f"アクセサリー強化の特性「{name}」が一覧に無い")
+    # どのモンスターも持たず、スキルでも覚えず、アクセサリーにも付かない特性は、読み落としを疑う
+    used = {t["name"] for m in mons for t in m.get("traits", [])} | {st["name"] for sk in skills for st in sk.get("stages", []) if st["type"] == "trait"}
+    for t in traits:
+        if t["name"] not in used and "acc" not in t:
+            dangling.append(f"特性「{t['name']}」の手に入れ方が無い（モンスター・スキル・アクセサリーのどれにも出てこない）")
     for sk in skills:
         for st in sk.get("stages", []):
             if st["type"] == "effect":
@@ -581,7 +685,7 @@ def main() -> None:
         f"| モンスター | {len(mons)} |",
         f"| スキル | {len(skills)}（覚える段 {sum(len(s.get('stages', [])) for s in skills)}） |",
         f"| 特技 | {len(moves)}（効果の説明なし {len(no_sum['特技'])}） |",
-        f"| 特性 | {len(traits)}（効果の説明なし {len(no_sum['特性'])}） |",
+        f"| 特性 | {len(traits)}（効果の説明なし {len(no_sum['特性'])}・アクセサリーに付けられる {len(accessory)}） |",
         "",
         f"## 取れなかったページ（{len(missing_pages)}）",
         "",
