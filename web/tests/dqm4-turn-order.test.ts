@@ -1,6 +1,7 @@
 // 行動順の計算（src/lib/dqm4/turn-order.ts）。倍率の幅そのものは未確認なので、幅を渡したときの計算が正しいかだけを見る。
 import { describe, expect, it } from 'vitest';
 import {
+  RANGE_PRESETS,
   alwaysFirst,
   firstChance,
   fitsObservations,
@@ -27,6 +28,13 @@ describe('必ず先に動けるか', () => {
     expect(alwaysFirst(800, 400, wide)).toBe(false);
     expect(speedToAlways(400, wide)).toBe(801);
     expect(slowestLimit(801, wide)).toBe(400);
+  });
+
+  it('0.75〜1.25倍（画面の初期値）なら、相手の約1.67倍を超える素早さが要る', () => {
+    expect(RANGE_PRESETS[0].range).toEqual(narrow);
+    expect(speedToAlways(300, narrow)).toBe(501);
+    expect(alwaysFirst(500, 300, narrow)).toBe(false);
+    expect(alwaysFirst(501, 300, narrow)).toBe(true);
   });
 
   it('要る素早さ・許される上限は、どの値でも判定とぴったり合う', () => {

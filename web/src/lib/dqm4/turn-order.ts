@@ -8,9 +8,10 @@ export interface SpeedRange {
   max: number;
 }
 
+/** 言われている倍率の説。先頭を画面の初期値にする（どれも未確認） */
 export const RANGE_PRESETS: { id: string; label: string; note: string; range: SpeedRange }[] = [
-  { id: 'wide', label: '0.75〜1.5倍', note: '対戦で言われている説', range: { min: 0.75, max: 1.5 } },
-  { id: 'narrow', label: '0.75〜1.25倍', note: '過去作からの推測', range: { min: 0.75, max: 1.25 } },
+  { id: 'narrow', label: '0.75〜1.25倍', note: '有力とみている説', range: { min: 0.75, max: 1.25 } },
+  { id: 'wide', label: '0.75〜1.5倍', note: '広めの説', range: { min: 0.75, max: 1.5 } },
 ];
 
 /** ピオラをかけたときの倍率（Game-Cap の素早さランキングの「ピオラ込み」。重ねがけはできない） */
