@@ -1,11 +1,12 @@
 // DQM4 じてんの実データ（src/data/dqm4/*.json）の確かめ。
 // 取り込み（tools/import-gamecap-dqm4.py）をやり直したときに、名前のつながりが切れていないかを見る。
 import { describe, expect, it } from 'vitest';
+import expeditionsJson from '@/data/dqm4/expeditions.json';
 import monstersJson from '@/data/dqm4/monsters.json';
 import movesJson from '@/data/dqm4/moves.json';
 import skillsJson from '@/data/dqm4/skills.json';
 import traitsJson from '@/data/dqm4/traits.json';
-import { RANK_ORDER, FAMILY_ORDER, buildDictionary, search, skillsByMoves, unpackResist } from '@/lib/dqm4/dictionary';
+import { RANK_ORDER, FAMILY_ORDER, bestExpeditions, buildDictionary, materialPlaces, search, skillsByMoves, unpackResist } from '@/lib/dqm4/dictionary';
 import type { Dq4Data } from '@/lib/dqm4/types';
 
 const data = {
@@ -15,6 +16,7 @@ const data = {
   skills: skillsJson.skills,
   moves: movesJson.moves,
   traits: traitsJson.traits,
+  expeditions: expeditionsJson.expeditions,
 } as unknown as Dq4Data;
 const dict = buildDictionary(data);
 
@@ -134,6 +136,24 @@ describe('DQM4 じてんのデータ', () => {
       expect(t.acc.gold, t.name).toBeGreaterThan(0);
       expect(t.acc.mats.length, t.name).toBeGreaterThan(0);
     }
+  });
+
+  it('強化の素材は、どれも探検隊のどこかでもらえる', () => {
+    expect(data.expeditions).toHaveLength(15);
+    for (const t of data.traits) {
+      const mats = (t.acc?.mats ?? []).map(([name]) => name);
+      for (const m of mats) expect(materialPlaces(dict, m).length, `${t.name} の ${m}`).toBeGreaterThan(0);
+      // 「まとめて集めるなら」に出す探検先では、言っている数だけ本当にもらえる
+      const best = bestExpeditions(dict, mats);
+      for (const e of best.places) expect(mats.filter((m) => e.mats.includes(m)), t.name).toHaveLength(best.count);
+    }
+    expect(materialPlaces(dict, 'スライムゼリー').map((e) => e.place)).toContain('カラット荒野');
+  });
+
+  it('宝箱に入っている証の場所が入っている', () => {
+    const chest = (name: string) => dict.skills.get(name)?.ways?.filter((w) => w.how === '証：宝箱').map((w) => w.at);
+    expect(chest('慈愛')).toEqual(['豊作の神殿・1階']);
+    expect(chest('神の使い')).toEqual(['愁嘆の魔巣・2階']);
   });
 
   it('特技の AND / OR 検索が、全スキルを1件ずつ調べた結果と一致する', () => {

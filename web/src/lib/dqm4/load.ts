@@ -13,8 +13,9 @@ export function loadDictionary(): Promise<Dq4Dictionary> {
     import('@/data/dqm4/skills.json'),
     import('@/data/dqm4/moves.json'),
     import('@/data/dqm4/traits.json'),
+    import('@/data/dqm4/expeditions.json'),
   ])
-    .then(([m, s, mv, t]) => {
+    .then(([m, s, mv, t, e]) => {
       const data = {
         source: m.default.source,
         fetched: m.default.fetched,
@@ -22,6 +23,7 @@ export function loadDictionary(): Promise<Dq4Dictionary> {
         skills: s.default.skills,
         moves: mv.default.moves,
         traits: t.default.traits,
+        expeditions: e.default.expeditions,
       } as unknown as Dq4Data;
       return buildDictionary(data);
     })

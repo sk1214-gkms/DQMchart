@@ -53,7 +53,7 @@ export interface Dq4Evolution {
 }
 
 export interface Dq4SkillWay {
-  /** 証：通信ショップ・証：他国マスター・証：強敵・タマゴ・スカウトパーク など */
+  /** 証：宝箱・証：通信ショップ・証：他国マスター・証：強敵・タマゴ・スカウトパーク など */
   how: string;
   /** 曜日・相手の名前 など */
   at?: string;
@@ -168,6 +168,13 @@ export interface Dq4Resist {
   l?: Record<string, [string, number]>;
 }
 
+/** モンスター探検隊の探検先と、そこでもらえる素材 */
+export interface Dq4Expedition {
+  place: string;
+  region: string;
+  mats: string[];
+}
+
 export interface Dq4Data {
   source: string;
   fetched: string;
@@ -175,4 +182,5 @@ export interface Dq4Data {
   skills: Dq4Skill[];
   moves: Dq4Move[];
   traits: Dq4Trait[];
+  expeditions?: Dq4Expedition[];
 }

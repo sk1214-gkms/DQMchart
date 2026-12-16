@@ -464,6 +464,16 @@ function Home({
           <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
         </Link>
         <Link
+          href="/dqm4/materials"
+          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="font-semibold">探検隊でもらえる素材</span>
+            <span className="text-xs text-[var(--muted)]">アクセサリー強化の素材が、どの探検先でもらえるか</span>
+          </span>
+          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
+        </Link>
+        <Link
           href={byMovesHref([])}
           className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
         >

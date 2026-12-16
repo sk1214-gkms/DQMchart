@@ -3,9 +3,10 @@
 # 使い方:  python -I -X utf8 tools/import-gamecap-dqm4.py <取ってきたHTMLのフォルダ> <説明文の書き出し先.json>
 #          （-I: 外から取ってきた HTML を読むので、作業フォルダの .py を読み込まない形で動かす）
 # 入力:    <フォルダ>/skills.html abilities.html traits.html monsters.html accessory-upgrade.html
+#          expedition.html field-items.html
 #          <フォルダ>/monster/<slug>.html（573体）  <フォルダ>/skill/<slug>.html（318件）
 #          tools/sources/dqm4/summaries.tsv（特技・特性の効果を、このアプリの言葉で短く書いたもの）
-# 出力:    src/data/dqm4/{monsters,skills,moves,traits}.json
+# 出力:    src/data/dqm4/{monsters,skills,moves,traits,expeditions}.json
 #          docs/DQM4じてんデータの取り込みレポート.md（件数・つながらない名前・読めなかった箇所）
 #          <説明文の書き出し先.json>（出典の説明文。summaries.tsv を書くときの下書き用。リポジトリには入れない）
 #
@@ -223,6 +224,34 @@ def parse_accessory(raw: Path) -> dict[str, dict]:
     total = re.search(r"つけられる特性（(\d+)種）", s)
     if not total or int(total.group(1)) != len(out):
         warn(f"アクセサリー強化: ページの表記 {total.group(1) if total else '?'}種 と読めた {len(out)}種 が合わない")
+    return out
+
+
+def parse_expedition(raw: Path) -> list[dict]:
+    """モンスター探検隊の探検先と、そこでもらえる素材（アクセサリー強化に使う）"""
+    s = read(raw / "expedition.html")
+    rewards = between(s, 'id="rewards"', "</section>")
+    out = []
+    for part in re.split(r'(?=<h3 class="ex-region-title">)', rewards)[1:]:
+        region = text(between(part, '<h3 class="ex-region-title">', "</h3>"))
+        for card in re.findall(r'<article class="ex-dest-card"[^>]*>(.*?)</article>', part, re.S):
+            place = text(between(card, "<h4>", "</h4>"))
+            mats = [text(m) for m in re.findall(r'<a class="ex-mat-chip"[^>]*>(.*?)</a>', card)]
+            count = re.search(r"追加報酬 (\d+)種", text(card))
+            if not place or not count or int(count.group(1)) != len(mats):
+                warn(f"探検隊: {place or '?'} の素材の数が、ページの表記と合わない（読めた {len(mats)}種）")
+            out.append({"place": place, "region": region, "mats": mats})
+    if not out:
+        warn("探検隊: 探検先が1つも読めない")
+    return out
+
+
+def parse_proof_chests(raw: Path) -> dict[str, list[str]]:
+    """スキルの証が入っている宝箱の場所（スキルの名前 → 場所）"""
+    t = text(read(raw / "field-items.html"))
+    out: dict[str, list[str]] = {}
+    for name, place in re.findall(r"(\S+)の証 \d+エリア・宝箱など\d+ いちばん多い：(.+?)（1回だけ）", t):
+        out.setdefault(name, []).append(place)
     return out
 
 
@@ -614,6 +643,18 @@ def main() -> None:
     for name in accessory:
         if name not in trait_names:
             dangling.append(f"アクセサリー強化の特性「{name}」が一覧に無い")
+    # 証の宝箱
+    for name, places in parse_proof_chests(raw).items():
+        sk = next((s for s in skills if s["name"] == name), None)
+        if not sk:
+            dangling.append(f"宝箱の「{name}の証」のスキルが一覧に無い")
+            continue
+        sk["ways"] = [{"how": "証：宝箱", "at": p} for p in places] + sk.get("ways", [])
+    # 探検隊でもらえる素材。強化に使う素材が全部どこかでもらえるか
+    expeditions = parse_expedition(raw)
+    given = {m for e in expeditions for m in e["mats"]}
+    for m in sorted({m for a in accessory.values() for m, _ in a["mats"]} - given):
+        dangling.append(f"強化の素材「{m}」は、探検隊のどこでももらえない")
     # どのモンスターも持たず、スキルでも覚えず、アクセサリーにも付かない特性は、読み落としを疑う
     used = {t["name"] for m in mons for t in m.get("traits", [])} | {st["name"] for sk in skills for st in sk.get("stages", []) if st["type"] == "trait"}
     for t in traits:
@@ -671,6 +712,7 @@ def main() -> None:
     dump("traits", traits)
     dump("skills", skills)
     dump("monsters", mons)
+    dump("expeditions", expeditions)
     if desc_out:
         desc_out.write_text(json.dumps(descs, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -682,6 +724,7 @@ def main() -> None:
         "",
         "| 種類 | 件数 |",
         "|---|---|",
+        f"| 探検隊の探検先 | {len(expeditions)}（素材 {len(given)}種） |",
         f"| モンスター | {len(mons)} |",
         f"| スキル | {len(skills)}（覚える段 {sum(len(s.get('stages', [])) for s in skills)}） |",
         f"| 特技 | {len(moves)}（効果の説明なし {len(no_sum['特技'])}） |",

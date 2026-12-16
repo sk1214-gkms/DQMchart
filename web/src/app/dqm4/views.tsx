@@ -10,7 +10,7 @@ import type { MouseEvent, ReactNode, Ref } from 'react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { FamilyMark } from '@/components/MonsterBadges';
-import { FAMILY_LABEL, KIND_LABEL, traitHoldersBySize, traitWhen, unpackResist } from '@/lib/dqm4/dictionary';
+import { FAMILY_LABEL, KIND_LABEL, bestExpeditions, materialPlaces, traitHoldersBySize, traitWhen, unpackResist } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary, ResistItem, SkillUse, TraitHolder } from '@/lib/dqm4/dictionary';
 import type { Dq4Kind, Dq4Monster, Dq4Move, Dq4Parent, Dq4Skill, Dq4Trait } from '@/lib/dqm4/types';
 
@@ -381,6 +381,20 @@ export function SkillView({
         )}
       </Section>
 
+      {skill.ways && skill.ways.length > 0 && (
+        <Section title="証・タマゴなどでの手に入れ方">
+          <ul className="flex flex-col gap-0.5 text-sm">
+            {skill.ways.map((w, i) => (
+              <li key={i}>
+                <span className="text-[var(--muted)]">{w.how}</span>
+                {w.at && <span className="ml-2 font-semibold">{w.at}</span>}
+                {w.note && <span className="ml-2 tabular-nums">{w.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       {scouts.length > 0 && (
         <Section title="スカウトしたとき2つ目に持っていることがある" count={scouts.length}>
           <MoreList items={scouts} limit={24} render={(shown) => <MonsterChips list={shown} go={go} />} />
@@ -392,6 +406,37 @@ export function SkillView({
 }
 
 // ---------------------------------------------------------------- 特性
+
+/** 強化の素材と、それぞれをもらえるモンスター探検隊の探検先（「愁嘆の魔巣・入口」のように名前に「・」が入るので「、」で区切る） */
+function AccessoryMaterials({ dict, mats }: { dict: Dq4Dictionary; mats: [string, number][] }) {
+  const best = bestExpeditions(dict, mats.map(([name]) => name));
+  return (
+    <>
+      <ul className="flex flex-col divide-y divide-[var(--border)]">
+        {mats.map(([name, n]) => (
+          <li key={name} className="flex flex-col gap-0.5 py-1.5 text-sm">
+            <span>
+              <span className="font-semibold">{name}</span>
+              <span className="ml-1 font-bold tabular-nums">×{n}</span>
+            </span>
+            <span className="text-xs text-[var(--muted)]">
+              探検隊：{materialPlaces(dict, name).map((e) => e.place).join('、') || 'もらえる探検先なし'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {mats.length > 1 && best.count > 1 && (
+        <p className="rounded-lg bg-[var(--surface-selected)] px-3 py-2 text-sm">
+          まとめて集めるなら：<b>{best.places.map((e) => e.place).join('、')}</b>
+          （{best.count === mats.length ? `${mats.length}種とも` : `${mats.length}種のうち${best.count}種`}もらえる）
+        </p>
+      )}
+      <Link href="/dqm4/materials" className="locate-link self-start text-sm">
+        探検隊の素材の一覧を見る
+      </Link>
+    </>
+  );
+}
 
 /** 特性を持つモンスターを、使えるようになるレベルごとにまとめて出す */
 function HolderGroups({ list, go }: { list: TraitHolder[]; go: Go }) {
@@ -437,15 +482,9 @@ export function TraitView({
       {trait.acc && (
         <Section title="アクセサリーに付けられる">
           <p className="text-sm">
-            アクセサリー強化屋で <span className="font-bold tabular-nums">{trait.acc.gold.toLocaleString('ja-JP')}G</span> と、
-            {trait.acc.mats.map(([name, n], i) => (
-              <span key={name} className="whitespace-nowrap">
-                {i > 0 && '・'}
-                {name}
-                <span className="font-bold tabular-nums">×{n}</span>
-              </span>
-            ))}
+            アクセサリー強化屋で <span className="font-bold tabular-nums">{trait.acc.gold.toLocaleString('ja-JP')}G</span> と、次の素材。
           </p>
+          <AccessoryMaterials dict={dict} mats={trait.acc.mats} />
           <p className="text-xs text-[var(--muted)]">強化は1つのアクセサリーに2回まで。付けた特性は外せません。</p>
         </Section>
       )}

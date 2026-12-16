@@ -6,6 +6,7 @@ import { normalizeForSearch } from '@/lib/battle/monsters';
 import { RESIST_KEYS, RESIST_LABEL } from './types';
 import type {
   Dq4Data,
+  Dq4Expedition,
   Dq4Kind,
   Dq4Monster,
   Dq4Move,
@@ -267,6 +268,18 @@ export function skillsByMoves(dict: Dq4Dictionary, names: string[], mode: 'and' 
       need(a) - need(b) ||
       (a.skill.kana ?? a.skill.name).localeCompare(b.skill.kana ?? b.skill.name, 'ja'),
   );
+}
+
+/** 素材 → もらえる探検先（出典の並び＝物語の進む順） */
+export function materialPlaces(dict: Dq4Dictionary, material: string): Dq4Expedition[] {
+  return (dict.data.expeditions ?? []).filter((e) => e.mats.includes(material));
+}
+
+/** 欲しい素材をいちばん多くまとめてもらえる探検先（同じ数なら早く行けるほうから） */
+export function bestExpeditions(dict: Dq4Dictionary, materials: string[]): { count: number; places: Dq4Expedition[] } {
+  const scored = (dict.data.expeditions ?? []).map((e) => ({ e, n: materials.filter((m) => e.mats.includes(m)).length }));
+  const count = Math.max(0, ...scored.map((x) => x.n));
+  return { count, places: count > 0 ? scored.filter((x) => x.n === count).map((x) => x.e) : [] };
 }
 
 /** 特性を持っているモンスターを、使えるサイズで分ける（S で使える特性は L でも使える。L だけの特性は S では使えない） */
