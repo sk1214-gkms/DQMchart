@@ -182,3 +182,22 @@ describe('DQM4 じてんのデータ', () => {
     expect(data.moves.filter((m) => !dict.moveSkills.has(m.name)).map((m) => m.name)).toEqual([]);
   });
 });
+
+describe('ひらがなでの検索', () => {
+  it('漢字を含む名前には、漢字の残らない読みがある', () => {
+    const kanji = /[一-鿿々]/;
+    const all = [...dict.data.monsters, ...dict.data.skills, ...dict.data.moves, ...dict.data.traits];
+    expect(all.filter((x) => kanji.test(x.name) && (!x.kana || kanji.test(x.kana))).map((x) => x.name)).toEqual([]);
+  });
+
+  it.each([
+    ['しんがんたぬき', '心眼たぬき'],
+    ['りゅうじんおう', '竜神王'],
+    ['らぷそーん', '暗黒神ラプソーン'],
+    ['しょうひ', '消費MPせつやく'],
+    ['こうげきりょくあっぷ4', '攻撃力アップ4'],
+    ['ひっちゅうけん', '必中拳'],
+  ])('%s で %s が見つかる', (q, name) => {
+    expect(search(dict, q, null).hits.map((h) => h.name)).toContain(name);
+  });
+});

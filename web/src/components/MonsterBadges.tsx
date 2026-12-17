@@ -39,6 +39,14 @@ export function familyOnColor(familyId: string): string {
   return familyColors[familyId] ? `var(--family-${familyId}-on)` : '#ffffff';
 }
 
+/** 系統の色の見出し帯（文字も載せる） */
+export function bandStyle(familyId: string): { background: string; color: string } {
+  return {
+    background: `var(--band-${familyId}, #5c5c5c)`,
+    color: `var(--band-${familyId}-on, var(--family-${familyId}-on, #ffffff))`,
+  };
+}
+
 /** カード背景に使う淡い系統色 */
 export function familyBackground(familyId: string): string {
   return familyBackgrounds[familyId] ?? '#ffffff';
@@ -49,7 +57,7 @@ export function familyName(data: TitleData, familyId: string): string {
 }
 
 /**
- * 系統アイコンを丸チップに載せたもの（一覧の先頭に置く）。
+ * 系統アイコンを系統色のマス目に載せたもの（一覧の先頭に置く）。
  * label を渡すと系統名をスクリーンリーダー用の文字で添える（色と形だけで系統を伝えないため）。
  */
 export function FamilyMark({
@@ -58,12 +66,12 @@ export function FamilyMark({
   label,
 }: {
   familyId: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   /** 系統名（読み上げ用。画面には出さない） */
   label?: string;
 }) {
-  const box = { xs: 'h-5 w-5', sm: 'h-6 w-6', md: 'h-8 w-8', lg: 'h-10 w-10' }[size];
-  const icon = { xs: 'h-3 w-3', sm: 'h-3.5 w-3.5', md: 'h-4.5 w-4.5', lg: 'h-6 w-6' }[size];
+  const box = { xs: 'h-5 w-5', sm: 'h-6 w-6', md: 'h-8 w-8', lg: 'h-10 w-10', xl: 'h-14 w-14' }[size];
+  const icon = { xs: 'h-3 w-3', sm: 'h-3.5 w-3.5', md: 'h-5 w-5', lg: 'h-6 w-6', xl: 'h-9 w-9' }[size];
   return (
     <span
       className={`family-chip ${box}`}

@@ -1,58 +1,19 @@
-// 対戦PTの組み立て（/dqm4/build）の計算部分。
-// 特性 → モンスターを比べる → 特技からスキル → スキルの手に入れ方、の順に1体ずつ決めてPTに入れる。
+// 対戦PT（/dqm4/build）の計算と保存。
+// 画面はゲームの「パーティ編成」と同じ考え方: 4枠の PT を直接編集し、空いている枠を押して選ぶ。
 import type { Dq4Dictionary } from './dictionary';
 import type { Dq4Monster, Dq4MonsterTrait, Dq4SkillWay } from './types';
 
 export type BuildSize = 'S' | 'L';
-/** 組みかけの PT を残すキー（行動順の画面からも読む） */
-export const BUILD_KEY = 'dqm4-build-v1';
+/** PT を残すキー（行動順の画面からも読む） */
+export const BUILD_KEY = 'dqm4-build-v2';
+/** 前の形（確定した PT と、決めている途中の1体に分かれていた）。読むだけで、書かない */
+export const OLD_BUILD_KEY = 'dqm4-build-v1';
 /** 1体が持てるスキルの数 */
 export const MAX_SKILLS = 3;
 /** PT の枠（S は1枠・L は2枠） */
 export const PARTY_SLOTS = 4;
 
-/** 育て方: 系統ボーナスで上げたい能力と、性格 */
-export interface BuildRaise {
-  main: (typeof STAT_KEYS)[number] | null;
-  sub: (typeof STAT_KEYS)[number] | null;
-  nature: string;
-}
-
-export interface BuildMember {
-  monster: string;
-  size: BuildSize;
-  skills: string[];
-  raise: BuildRaise;
-}
-
-/** 決めている途中の1体 */
-export interface BuildDraft {
-  traits: string[];
-  size: BuildSize;
-  monster: string | null;
-  moves: string[];
-  mode: 'and' | 'or';
-  skills: string[];
-  raise: BuildRaise;
-}
-
-export interface BuildState {
-  members: BuildMember[];
-  draft: BuildDraft;
-}
-
 export const STAT_KEYS = ['hp', 'mp', 'attack', 'defense', 'speed', 'wisdom'] as const;
-
-export const EMPTY_DRAFT: BuildDraft = {
-  traits: [],
-  size: 'S',
-  monster: null,
-  moves: [],
-  mode: 'and',
-  skills: [],
-  raise: { main: null, sub: null, nature: 'まじめ' },
-};
-
 export type StatKey = (typeof STAT_KEYS)[number] | 'total';
 export const STAT_LABEL: Record<StatKey, string> = {
   hp: 'HP',
@@ -64,8 +25,66 @@ export const STAT_LABEL: Record<StatKey, string> = {
   total: '合計',
 };
 
+/** 育て方: 系統ボーナスで上げたい能力と、性格 */
+export interface BuildRaise {
+  main: (typeof STAT_KEYS)[number] | null;
+  sub: (typeof STAT_KEYS)[number] | null;
+  nature: string;
+}
+
+export const EMPTY_RAISE: BuildRaise = { main: null, sub: null, nature: 'まじめ' };
+
+/** アクセサリー。上がる能力は1つ・2つ・全部（6つ）のどれか、特性は強化の回数（2回まで）と同じ数 */
+export interface BuildAccessory {
+  kind: 'ring' | 'neck' | 'crown';
+  stats: (typeof STAT_KEYS)[number][];
+  traits: string[];
+}
+
+export interface BuildMember {
+  monster: string;
+  size: BuildSize;
+  skills: string[];
+  raise: BuildRaise;
+  acc?: BuildAccessory;
+  /** 構築シートに書く役割（自由な文） */
+  role?: string;
+}
+
+/** 構築シートの文章 */
+export interface BuildSheet {
+  title: string;
+  aim: string;
+  /** 行動順の図に並べる相手 */
+  rivals: { name: string; speed: number }[];
+  /** 相手別の動き */
+  plans: { foe: string; plan: string }[];
+}
+
+export const EMPTY_SHEET: BuildSheet = { title: '', aim: '', rivals: [], plans: [] };
+
 /** base: 基礎値（種族ごとの元の値）／ cap: そのサイズにしたときの上限（行動回数の特性の分も入る） */
 export type StatBasis = 'base' | 'cap';
+
+/** 探している条件（画面を行き来しても残す） */
+export interface BuildFind {
+  traits: string[];
+  size: BuildSize;
+  sort: StatKey;
+  basis: StatBasis;
+  moves: string[];
+  mode: 'and' | 'or';
+}
+
+export interface BuildState {
+  members: BuildMember[];
+  /** 編集している枠（members.length なら、これから足す1体） */
+  active: number;
+  find: BuildFind;
+  sheet?: BuildSheet;
+}
+
+export const EMPTY_FIND: BuildFind = { traits: [], size: 'S', sort: 'total', basis: 'base', moves: [], mode: 'and' };
 
 export function statsOf(m: Dq4Monster, size: BuildSize, basis: StatBasis): number[] {
   const base = STAT_KEYS.map((k) => m.cap[k]);
@@ -82,15 +101,24 @@ export function usableTraits(m: Dq4Monster, size: BuildSize): Dq4MonsterTrait[] 
   return (m.traits ?? []).filter((t) => size === 'L' || !t.l);
 }
 
-/** 選んだ特性を、そのサイズで全部使えるモンスター（選んだ能力の高い順） */
-export function candidates(dict: Dq4Dictionary, traits: string[], size: BuildSize, sort: StatKey, basis: StatBasis): Dq4Monster[] {
-  if (traits.length === 0) return [];
+/** 選んだ特性を、そのサイズで全部使えるモンスター（選んだ能力の高い順）。特性を選んでいなければ全員 */
+export function candidates(
+  dict: Dq4Dictionary,
+  traits: string[],
+  size: BuildSize,
+  sort: StatKey,
+  basis: StatBasis,
+): Dq4Monster[] {
   return dict.data.monsters
     .filter((m) => {
+      if (traits.length === 0) return true;
       const have = new Set(usableTraits(m, size).map((t) => t.name));
       return traits.every((t) => have.has(t));
     })
-    .sort((a, b) => statValue(statsOf(b, size, basis), sort) - statValue(statsOf(a, size, basis), sort) || a.no - b.no);
+    .sort(
+      (a, b) =>
+        statValue(statsOf(b, size, basis), sort) - statValue(statsOf(a, size, basis), sort) || a.no - b.no,
+    );
 }
 
 export interface SkillSource {
@@ -122,47 +150,125 @@ export function skillSource(dict: Dq4Dictionary, name: string, above: string[] =
   };
 }
 
+/** スキルの手に入れ方を一言で（一覧の行に出す） */
+export function sourceSummary(dict: Dq4Dictionary, name: string): string {
+  const s = skillSource(dict, name);
+  if (s.holders.length > 0) {
+    return `${s.holders.slice(0, 2).map((m) => m.name).join('、')}${s.holders.length > 2 ? ` ほか${s.holders.length - 2}体` : ''}が持つ`;
+  }
+  if (s.recipes.length > 0) return '進化で作る';
+  if (s.scouts.length > 0) return 'スカウトで付くことがある';
+  if (s.ways.length > 0) return s.ways[0].how.startsWith('証') ? '証で覚える' : `${s.ways[0].how}から`;
+  return '手に入れ方は不明';
+}
+
 export function slotsOf(members: { size: BuildSize }[]): number {
   return members.reduce((n, m) => n + (m.size === 'L' ? 2 : 1), 0);
 }
 
+/** index の枠を size にしても（空き枠なら足しても）、4枠に収まるか */
+export function fits(members: BuildMember[], index: number, size: BuildSize): boolean {
+  return slotsOf([...members.filter((_, i) => i !== index), { size }]) <= PARTY_SLOTS;
+}
+
+/** 編集中の枠にモンスターを入れる。入れ替えでは、決めてあるスキルと育て方を残す */
+export function putMonster(state: BuildState, monster: string, size: BuildSize): BuildState {
+  const { members, active } = state;
+  if (members.some((m, i) => m.monster === monster && i !== active) || !fits(members, active, size)) return state;
+  const current = members[active];
+  const next: BuildMember = current
+    ? { ...current, monster, size }
+    : { monster, size, skills: [], raise: EMPTY_RAISE };
+  return { ...state, members: current ? members.map((m, i) => (i === active ? next : m)) : [...members, next] };
+}
+
+export function patchMember(state: BuildState, patch: Partial<BuildMember>): BuildState {
+  return { ...state, members: state.members.map((m, i) => (i === state.active ? { ...m, ...patch } : m)) };
+}
+
+export function removeMember(state: BuildState, index: number): BuildState {
+  const members = state.members.filter((_, i) => i !== index);
+  return { ...state, members, active: Math.max(0, Math.min(index, members.length - 1)) };
+}
+
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+const sizeOf = (v: unknown): BuildSize => (v === 'L' ? 'L' : 'S');
 const raiseOf = (v: unknown): BuildRaise => {
-  const r = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const r = record(v);
   const stat = (x: unknown) => STAT_KEYS.find((k) => k === x) ?? null;
   const main = stat(r.main);
-  return { main, sub: main && stat(r.sub) !== main ? stat(r.sub) : null, nature: typeof r.nature === 'string' ? r.nature : 'まじめ' };
+  return {
+    main,
+    sub: main && stat(r.sub) !== main ? stat(r.sub) : null,
+    nature: typeof r.nature === 'string' ? r.nature : 'まじめ',
+  };
 };
-const sizeOf = (v: unknown): BuildSize => (v === 'L' ? 'L' : 'S');
 
-/** 保存した内容を読む。壊れていたり、データから消えた名前が入っていたりしても、読める分だけ使う */
+/**
+ * 保存した内容を読む。壊れていたり、データから消えた名前が入っていたりしても、読める分だけ使う。
+ * 前の形（draft がある）なら、途中だった1体も PT の最後に入れて引き継ぐ。
+ */
+/** 自由な文は長さだけ抑える（共有リンクから来ることもある） */
+const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+
+function accOf(v: unknown, dict: Dq4Dictionary): BuildAccessory | undefined {
+  const a = record(v);
+  const kind = (['ring', 'neck', 'crown'] as const).find((k) => k === a.kind);
+  const stats = STAT_KEYS.filter((k) => strings(a.stats).includes(k));
+  if (!kind || ![1, 2, 6].includes(stats.length)) return undefined;
+  return { kind, stats, traits: [...new Set(strings(a.traits))].filter((t) => dict.traits.get(t)?.acc).slice(0, 2) };
+}
+
+function sheetOf(v: unknown): BuildSheet | undefined {
+  if (!v) return undefined;
+  const s = record(v);
+  const list = (x: unknown) => (Array.isArray(x) ? x.slice(0, 12).map(record) : []);
+  return {
+    title: text(s.title, 60),
+    aim: text(s.aim, 300),
+    rivals: list(s.rivals).map((r) => ({ name: text(r.name, 30), speed: Math.min(9999, Math.max(0, Math.floor(Number(r.speed) || 0))) })),
+    plans: list(s.plans).map((p) => ({ foe: text(p.foe, 40), plan: text(p.plan, 400) })),
+  };
+}
+
 export function parseBuild(json: string | null, dict: Dq4Dictionary): BuildState {
   let raw: Record<string, unknown> = {};
   try {
-    const v: unknown = JSON.parse(json ?? '{}');
-    if (v && typeof v === 'object') raw = v as Record<string, unknown>;
+    raw = record(JSON.parse(json ?? '{}'));
   } catch {
     // 壊れていたら空から始める
   }
-  const skillsIn = (v: unknown) => [...new Set(strings(v))].filter((s) => dict.skills.has(s)).slice(0, MAX_SKILLS);
+  const draft = record(raw.draft);
   const members: BuildMember[] = [];
-  for (const m of Array.isArray(raw.members) ? (raw.members as Record<string, unknown>[]) : []) {
-    const monster = typeof m?.monster === 'string' ? m.monster : '';
-    const next = { monster, size: sizeOf(m?.size), skills: skillsIn(m?.skills), raise: raiseOf(m?.raise) };
+  for (const v of [...(Array.isArray(raw.members) ? raw.members : []), ...(raw.draft ? [draft] : [])]) {
+    const m = record(v);
+    const monster = typeof m.monster === 'string' ? m.monster : '';
     if (!dict.monsters.has(monster) || members.some((x) => x.monster === monster)) continue;
+    const next: BuildMember = {
+      monster,
+      size: sizeOf(m.size),
+      skills: [...new Set(strings(m.skills))].filter((s) => dict.skills.has(s)).slice(0, MAX_SKILLS),
+      raise: raiseOf(m.raise),
+    };
+    const acc = accOf(m.acc, dict);
+    if (acc) next.acc = acc;
+    if (text(m.role, 200)) next.role = text(m.role, 200);
     if (slotsOf([...members, next]) <= PARTY_SLOTS) members.push(next);
   }
-  const d = (raw.draft && typeof raw.draft === 'object' ? raw.draft : {}) as Record<string, unknown>;
+  const f = raw.draft ? draft : record(raw.find);
+  const active = Number.isInteger(raw.active) ? (raw.active as number) : Math.max(0, members.length - 1);
   return {
     members,
-    draft: {
-      traits: [...new Set(strings(d.traits))].filter((t) => dict.traits.has(t)),
-      size: sizeOf(d.size),
-      monster: typeof d.monster === 'string' && dict.monsters.has(d.monster) ? d.monster : null,
-      moves: [...new Set(strings(d.moves))].filter((m) => dict.moves.has(m)),
-      mode: d.mode === 'or' ? 'or' : 'and',
-      skills: skillsIn(d.skills),
-      raise: raiseOf(d.raise),
+    active: Math.min(Math.max(0, active), members.length),
+    find: {
+      traits: [...new Set(strings(f.traits))].filter((t) => dict.traits.has(t)),
+      size: sizeOf(f.size),
+      sort: [...STAT_KEYS, 'total' as const].find((k) => k === f.sort) ?? 'total',
+      basis: f.basis === 'cap' ? 'cap' : 'base',
+      moves: [...new Set(strings(f.moves))].filter((m) => dict.moves.has(m)),
+      mode: f.mode === 'or' ? 'or' : 'and',
     },
+    ...(raw.sheet ? { sheet: sheetOf(raw.sheet) } : {}),
   };
 }

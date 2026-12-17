@@ -508,7 +508,7 @@ mya myu myo:みゃ みゅ みょ
 rya ryu ryo:りゃ りゅ りょ
 fa fi fe fo:ふぁ ふぃ ふぇ ふぉ
 ti di tyu:てぃ でぃ てゅ
-si zi tu hu:し じ つ ふ""".splitlines():
+si zi tu hu ci:し じ つ ふ ち""".splitlines():
     keys, vals = row.split(":")
     for k, v in zip(keys.split(), vals.split()):
         ROMA.setdefault(k, v)
@@ -539,18 +539,58 @@ def romaji_to_kana(r: str) -> str | None:
 
 KANJI = re.compile(r"[一-鿿々]")
 
+# slug がローマ字読みになっていない（attack-plus8・action2 など）か、つづりがゲームの読みと違う名前の読み
+READINGS = {
+    "マホトラ攻撃": "まほとらこうげき",
+    "マホトラ踊り": "まほとらおどり",
+    "息をすいこむ": "いきをすいこむ",
+    "必中拳": "ひっちゅうけん",
+    "ランディオル大帝": "らんでぃおるたいてい",
+    "邪竜軍王ガリンガ": "じゃりゅうぐんおうがりんが",
+    "覇海軍王ジャコラ": "はかいぐんおうじゃこら",
+    "鉄鬼軍王キラゴルド": "てっきぐんおうきらごるど",
+    "妖魔軍王ブギー": "ようまぐんおうぶぎー",
+    "屍騎軍王ゾルデ": "しきぐんおうぞるで",
+    "魔軍司令ホメロス": "まぐんしれいほめろす",
+    "放浪パンダ": "ほうろうぱんだ",
+    "邪神の子": "じゃしんのこ",
+    "黄泉のほのお": "よみのほのお",
+    "ほうらい大王": "ほうらいだいおう",
+    "くもの大王": "くものだいおう",
+    "わかめ王子": "わかめおうじ",
+    "王のはかもり": "おうのはかもり",
+    "デンデン竜": "でんでんりゅう",
+    "竜王": "りゅうおう",
+    "竜神王": "りゅうじんおう",
+    "一番槍": "いちばんやり",
+    "電撃の心": "でんげきのこころ",
+    "会心封じ": "かいしんふうじ",
+}
+# 「攻撃力+8」「2回行動」のように、slug が英語の名前に使う言葉の読み
+WORDS = {"攻撃力": "こうげきりょく", "守備力": "しゅびりょく", "最大": "さいだい", "回行動": "かいこうどう"}
+
 
 def reading(name: str, slug: str) -> str | None:
     """漢字を含む名前の読み。出典の slug がローマ字読みなのでかなに戻す（戻せない・名前と合わないときは None）"""
     if not KANJI.search(name):
         return None
+    if name in READINGS:
+        return READINGS[name]
+    words = name
+    for k, v in WORDS.items():
+        words = words.replace(k, v)
+    if not KANJI.search(words):
+        return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in words).lower()
+    # 名前の中の英字（HP・MP・SP）と末尾の数字はそのまま残し、間だけをかなに戻す
     plain = slug.replace("-", "").replace("_", "")
-    sp = name.endswith("SP") and plain.endswith("sp")
-    r = romaji_to_kana(plain.removesuffix("sp") if sp else plain)
+    keep = "|".join(sorted({x.lower() for x in re.findall(r"[A-Z]+|\d+", name)}, key=len, reverse=True))
+    parts = re.split(f"({keep})", plain) if keep else [plain]
+    out = [p if i % 2 else romaji_to_kana(p) for i, p in enumerate(parts)]
+    if None in out:
+        return None
+    r = "".join(x or "" for x in out)
     if not r:
         return None
-    if sp:
-        r += "sp"
     # 名前に含まれるかな（ひらがな・カタカナをひらがなにして）が、読みに順に現れるか確かめる
     kana = [chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in name if "ぁ" <= c <= "ゖ" or "ァ" <= c <= "ヶ"]
     pos = 0
@@ -559,6 +599,16 @@ def reading(name: str, slug: str) -> str | None:
         if pos < 0:
             return None
         pos += 1
+    # かなの部分は名前のとおりに戻す（ローマ字では「ラプソーン」が「らぷそおん」になってしまう）
+    hira = "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in name).lower()
+    pattern = "".join(
+        f"({'.+?'})" if KANJI.match(p) else "".join("." if c == "ー" else re.escape(c) for c in p)
+        for p in re.findall(r"[一-鿿々]+|[^一-鿿々]+", hira)
+    )
+    m = re.fullmatch(pattern, r)
+    if m:
+        yomi = iter(m.groups())
+        r = re.sub(r"[一-鿿々]+", lambda _: next(yomi), hira)
     return r
 
 
@@ -602,8 +652,10 @@ def main() -> None:
         if slug not in slug_to_skill:
             warn(f"進化の表: 一覧に無いスキル {slug}")
 
-    # モンスター
+    # モンスター（一覧の読みは、漢字がそのまま残っている）
     for i, m in enumerate(mons, 1):
+        if KANJI.search(m["kana"]):
+            m["kana"] = reading(m["name"], m["slug"]) or m["kana"]
         if i % 100 == 0:
             sys.stderr.write(f"▶ 実行中 モンスター [{i}/{len(mons)}]\n")
         page = raw / "monster" / f"{m['slug']}.html"

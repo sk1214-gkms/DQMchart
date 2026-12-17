@@ -11,7 +11,9 @@ export type IconName =
   | 'pencil'
   | 'note'
   | 'chevron-right'
-  | 'filter';
+  | 'filter'
+  | 'party'
+  | 'speed';
 
 const paths: Record<IconName, ReactNode> = {
   home: (
@@ -28,6 +30,15 @@ const paths: Record<IconName, ReactNode> = {
     </>
   ),
   // 絞り込み（漏斗）
+  party: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <path d="M17 14v6M14 17h6" />
+    </>
+  ),
+  speed: <path d="M3.5 7h11M3.5 12h7M3.5 17h4M15 12.500l5.500 4.500-5.500 4.500" />,
   filter: <path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8L4 5Z" />,
   search: (
     <>

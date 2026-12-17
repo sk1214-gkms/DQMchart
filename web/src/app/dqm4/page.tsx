@@ -11,7 +11,6 @@ import { Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useR
 import type { KeyboardEvent, RefObject } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Icon } from '@/components/Icon';
 import { announce } from '@/lib/announce';
 import { KIND_LABEL, search } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
@@ -20,7 +19,7 @@ import type { Dq4Kind } from '@/lib/dqm4/types';
 import { getKey, setKey, subscribeKey } from '@/lib/localStore';
 import { Browse, ResultList, entryKey } from './results';
 import type { EntryRef } from './results';
-import { MonsterView, MoveView, SkillView, TraitView, buildHref, byMovesHref } from './views';
+import { EntryLink, MonsterView, MoveView, SkillView, TraitView, byMovesHref } from './views';
 import type { Go } from './views';
 
 const KINDS: Dq4Kind[] = ['monster', 'skill', 'move', 'trait'];
@@ -72,9 +71,8 @@ export default function Dq4Page() {
 function Skeleton() {
   return (
     <div className="flex flex-col gap-3" aria-busy="true">
-      <div className="h-6 w-40 animate-pulse rounded bg-[var(--surface-selected)]" />
-      <div className="h-12 animate-pulse rounded-lg bg-[var(--surface-selected)]" />
-      <p className="text-sm text-[var(--muted)]">DQM4 のデータを読み込んでいます…</p>
+      <div className="h-11 border-2 border-[var(--border)]" />
+      <p className="text-sm text-[var(--muted)]">読み込み中…</p>
     </div>
   );
 }
@@ -96,7 +94,7 @@ function Dq4Body() {
 
   if (failed) {
     return (
-      <div className="card flex flex-col items-start gap-3" role="alert">
+      <div className="panel flex flex-col items-start gap-3" role="alert">
         <p>DQM4 のデータを読み込めませんでした。電波の良いところで、もう一度試してください。</p>
         <button
           type="button"
@@ -144,6 +142,8 @@ function Dictionary({ dict }: { dict: Dq4Dictionary }) {
   const result = useMemo(() => search(dict, input, kind), [dict, input, kind]);
   const totalHits = KINDS.reduce((n, k) => n + result.counts[k], 0);
   const trimmed = input.trim();
+  // 何も選んでいなければモンスターの一覧を出す（開いてすぐ見られるように）
+  const shownKind: Dq4Kind = kind ?? 'monster';
 
   // 件数を読み上げる（打ち終わるのを少し待つ）
   useEffect(() => {
@@ -243,134 +243,126 @@ function Dictionary({ dict }: { dict: Dq4Dictionary }) {
   };
 
   const hintId = useId();
-  const kindsId = useId();
 
   const list = trimmed ? (
     result.hits.length > 0 ? (
       <>
-        <ResultList dict={dict} items={result.hits} go={go} activeKey={viewKey} />
+        <ResultList dict={dict} items={result.hits} go={go} activeKey={viewKey} compact={view !== null} />
         {totalHits > result.hits.length && (
-          <p className="text-xs text-[var(--muted)]">多いので先頭の{result.hits.length}件を出しています。もう少し打つと絞り込めます。</p>
+          <p className="text-xs text-[var(--muted)]">先頭の{result.hits.length}件</p>
         )}
       </>
     ) : (
-      <p className="py-6 text-center text-sm text-[var(--muted)]">
-        「{trimmed}」は見つかりませんでした。
-        <br />
-        名前の一部だけでも探せます（例：「ごくい」「ぶれいく」）。
-      </p>
+      <p className="py-4 text-sm">「{trimmed}」は見つかりませんでした。</p>
     )
-  ) : kind ? (
-    <Browse dict={dict} kind={kind} go={go} activeKey={viewKey} />
   ) : (
-    <Home dict={dict} recent={recent} go={go} setKind={setKind} />
+    <>
+      {recent.length > 0 && !view && (
+        <div className="flex items-center gap-3 overflow-x-auto text-sm [scrollbar-width:none]">
+          <span className="shrink-0 text-xs text-[var(--muted)]">最近</span>
+          {recent.slice(0, 8).map((e) => (
+            <EntryLink
+              key={entryKey(e)}
+              kind={e.kind}
+              name={e.name}
+              go={go}
+              className="inline-flex min-h-8 shrink-0 items-center underline underline-offset-3"
+            />
+          ))}
+        </div>
+      )}
+      {shownKind === 'move' && (
+        <Link href={byMovesHref([])} className="inline-flex min-h-8 items-center self-start text-sm underline underline-offset-3">
+          特技の組み合わせからスキルを探す
+        </Link>
+      )}
+      {shownKind === 'trait' && (
+        <Link href="/dqm4/materials" className="inline-flex min-h-8 items-center self-start text-sm underline underline-offset-3">
+          強化素材がもらえる探検先
+        </Link>
+      )}
+      <Browse key={shownKind} dict={dict} kind={shownKind} go={go} activeKey={viewKey} compact={view !== null} />
+    </>
   );
 
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-      <div className="flex flex-col gap-3 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:max-h-[calc(100dvh-var(--header-h)-32px)] lg:overflow-y-auto lg:overscroll-contain lg:px-1 lg:pb-2">
-        <div className={view ? 'hidden lg:block' : ''}>
-          <h1 className="text-lg font-bold">DQM4 じてん</h1>
-          <p id={hintId} className="text-xs text-[var(--muted)]">
-            モンスター・スキル・特技・特性をまとめて探せます。ひらがなのままでも探せます。
-          </p>
-        </div>
-        <div className="relative">
-          <Icon
-            name="search"
-            className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--muted)]"
-          />
-          <input
-            ref={inputRef}
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            aria-label="DQM4 じてんを検索"
-            aria-describedby={hintId}
-            placeholder="名前で探す（例：めらぞーま）"
-            className="field w-full pl-10 pr-12 text-base [&::-webkit-search-cancel-button]:appearance-none"
-            value={input}
-            onChange={(e) => onInput(e.target.value)}
-            onKeyDown={onKeyDown}
-          />
-          {input && (
-            <button
-              type="button"
-              aria-label="入力を消す"
-              className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-[var(--muted)] hover:text-[var(--foreground)]"
-              onClick={() => {
-                onInput('');
-                inputRef.current?.focus();
-              }}
-            >
-              <span aria-hidden className="text-xl leading-none">
-                ×
-              </span>
-            </button>
-          )}
-        </div>
-
-        <div className={`flex-col gap-3 ${view ? 'hidden lg:flex' : 'flex'}`}>
-          {/* はじめの画面（検索欄が空で種類も選んでいない）では出さない。下の「一覧から探す」と同じ役目なので */}
-          {(trimmed || kind) && (
-            // 1段に収め、はみ出す分は横にずらして見る。検索中は1件も無い種類を出さない（選んでいる種類は外せるよう残す）
-            <div
-              role="group"
-              aria-labelledby={kindsId}
-              className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
-            >
-              <span id={kindsId} className="sr-only">
-                種類で絞り込む
-              </span>
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="sr-only">DQM4 じてん</h1>
+        <p id={hintId} className="sr-only">
+          モンスター・スキル・特技・特性を、ひらがなのままでも探せます。
+        </p>
+        <div className="flex flex-col gap-2 lg:flex-row">
+          <div className="relative flex-1">
+            <input
+              ref={inputRef}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-label="DQM4 じてんを検索"
+              aria-describedby={hintId}
+              placeholder="名前で検索（ひらがな可）"
+              className="field w-full border-2 border-[var(--foreground)] pr-12 text-base [&::-webkit-search-cancel-button]:appearance-none"
+              value={input}
+              onChange={(e) => onInput(e.target.value)}
+              onKeyDown={onKeyDown}
+            />
+            {input && (
               <button
                 type="button"
-                className="chip-toggle shrink-0"
-                aria-pressed={kind === null}
-                onClick={() => setKind(null)}
+                aria-label="入力を消す"
+                className="absolute right-0 top-0 grid h-11 w-11 place-items-center text-xl leading-none"
+                onClick={() => {
+                  onInput('');
+                  inputRef.current?.focus();
+                }}
               >
-                すべて
-                {trimmed && <span className="ml-1 tabular-nums">{totalHits}</span>}
+                <span aria-hidden>×</span>
               </button>
-              {KINDS.filter((k) => !trimmed || result.counts[k] > 0 || kind === k).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className="chip-toggle shrink-0"
-                  aria-pressed={kind === k}
-                  onClick={() => setKind(kind === k ? null : k)}
-                >
-                  {KIND_LABEL[k]}
-                  {trimmed && <span className="ml-1 tabular-nums">{result.counts[k]}</span>}
+            )}
+          </div>
+          {/* 種類の切り替え。検索中は「すべて」と件数を出す */}
+          <div role="group" aria-label="種類" className={`seg ${view ? 'hidden lg:inline-flex' : 'flex'} *:flex-1 lg:shrink-0 lg:*:flex-none`}>
+            {([...(trimmed ? [null] : []), ...KINDS] as (Dq4Kind | null)[]).map((k) => {
+              const on = trimmed ? kind === k : shownKind === k;
+              const n = k === null ? totalHits : result.counts[k];
+              return (
+                <button key={k ?? 'all'} type="button" aria-pressed={on} className="max-sm:px-0.5! max-sm:text-[0.8125rem]!" onClick={() => setKind(k)}>
+                  {k === null ? 'すべて' : KIND_LABEL[k]}
+                  {trimmed && <span className="ml-1 font-normal tabular-nums max-sm:ml-0 max-sm:block max-sm:text-xs max-sm:leading-none">{n}</span>}
                 </button>
-              ))}
-            </div>
-          )}
-          {list}
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      <div className={view ? 'card' : 'hidden lg:block'}>
-        {view ? (
-          <>
+      <div className={view ? 'lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-8' : ''}>
+        <div
+          className={`flex-col gap-3 ${
+            view
+              ? 'hidden lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:flex lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:overflow-y-auto lg:overscroll-contain'
+              : 'flex'
+          }`}
+        >
+          {list}
+        </div>
+
+        {view && (
+          <div>
             <a
               href={listUrl}
-              className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--action)] lg:hidden"
+              className="-mt-2 inline-flex min-h-11 items-center text-sm underline underline-offset-3 lg:hidden"
               onClick={(e) => {
                 e.preventDefault();
                 window.history.pushState(null, '', listUrl);
               }}
             >
-              <Icon name="chevron-right" className="h-4 w-4 rotate-180" />
-              {urlQ ? `「${urlQ}」の検索結果` : kind ? `${KIND_LABEL[kind]}の一覧` : 'じてんのはじめ'}に戻る
+              {urlQ ? `「${urlQ}」の検索結果` : `${KIND_LABEL[shownKind]}一覧`}
             </a>
             <Detail dict={dict} view={view} go={go} headingRef={headingRef} />
-          </>
-        ) : (
-          <div className="card flex flex-col gap-2 text-sm text-[var(--muted)]">
-            <p>左の検索結果・一覧から選ぶと、ここに中身が出ます。</p>
-            <p>中に出てくる名前を押すと、その項目へ移ります（戻るで前の項目へ）。</p>
           </div>
         )}
       </div>
@@ -395,99 +387,4 @@ function Detail({
   if (view.kind === 'skill') return <SkillView key={view.name} skill={dict.skills.get(view.name)!} {...props} />;
   if (view.kind === 'trait') return <TraitView key={view.name} trait={dict.traits.get(view.name)!} {...props} />;
   return <MonsterView key={view.name} monster={dict.monsters.get(view.name)!} {...props} />;
-}
-
-/** 検索欄が空で種類も選んでいないとき: 最近見たものと、種類ごとの一覧の入口 */
-function Home({
-  dict,
-  recent,
-  go,
-  setKind,
-}: {
-  dict: Dq4Dictionary;
-  recent: EntryRef[];
-  go: Go;
-  setKind: (k: Dq4Kind) => void;
-}) {
-  const counts: Record<Dq4Kind, number> = {
-    monster: dict.data.monsters.length,
-    skill: dict.data.skills.length,
-    move: dict.data.moves.length,
-    trait: dict.data.traits.length,
-  };
-  return (
-    <div className="flex flex-col gap-4">
-      {recent.length > 0 && (
-        <section aria-labelledby="dq4-recent" className="flex flex-col gap-1">
-          <h2 id="dq4-recent" className="text-sm font-bold">
-            最近見たもの
-          </h2>
-          <ResultList dict={dict} items={recent} go={go} />
-        </section>
-      )}
-      <section aria-labelledby="dq4-browse" className="flex flex-col gap-2">
-        <h2 id="dq4-browse" className="text-sm font-bold">
-          一覧から探す
-        </h2>
-        <ul className="grid grid-cols-2 gap-2">
-          {KINDS.map((k) => (
-            <li key={k} className="flex">
-              <button
-                type="button"
-                className="flex min-h-14 w-full flex-col items-start justify-center rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-left transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
-                onClick={() => setKind(k)}
-              >
-                <span className="font-semibold">{KIND_LABEL[k]}</span>
-                <span className="text-xs tabular-nums text-[var(--muted)]">{counts[k]}件</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <Link
-          href={buildHref()}
-          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--action)] bg-white px-3 py-2 transition-colors hover:bg-[var(--surface-hover)]"
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">対戦PTを組む</span>
-            <span className="text-xs text-[var(--muted)]">特性 → モンスターを比べる → スキル → 手に入れ方 → 系統ボーナス</span>
-          </span>
-          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
-        </Link>
-        <Link
-          href="/dqm4/speed"
-          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">行動順を調べる</span>
-            <span className="text-xs text-[var(--muted)]">乱数を入れても、サポート役が必ず先に動けるか</span>
-          </span>
-          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
-        </Link>
-        <Link
-          href="/dqm4/materials"
-          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">探検隊でもらえる素材</span>
-            <span className="text-xs text-[var(--muted)]">アクセサリー強化の素材が、どの探検先でもらえるか</span>
-          </span>
-          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
-        </Link>
-        <Link
-          href={byMovesHref([])}
-          className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--border)] bg-white px-3 py-2 transition-colors hover:border-[var(--action)] hover:bg-[var(--surface-hover)]"
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="font-semibold">特技からスキルを探す</span>
-            <span className="text-xs text-[var(--muted)]">欲しい特技を複数選んで、すべて／どれか覚えるスキルを出す</span>
-          </span>
-          <Icon name="chevron-right" className="h-5 w-5 shrink-0 text-[var(--muted)]" />
-        </Link>
-      </section>
-      <p className="text-xs text-[var(--muted)]">
-        データは攻略サイト Game-Cap から事実（名前・ポイント・MP・耐性・出現場所・配合）だけを集めたものです（{dict.data.fetched}
-        時点）。効果の説明はこのアプリの言葉で短く書いています。
-      </p>
-    </div>
-  );
 }

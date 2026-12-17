@@ -1,0 +1,301 @@
+// AI（Claude など）から呼べる、検索と計算の窓口（MCP サーバー）の中身。
+// AI の料金は使う人の契約で払われる。ここは読み取りと計算だけで、何も保存せず、ほかのサービスも呼ばない。
+// AI に数字を作らせないため、能力・耐性・確率は必ずこのアプリの関数で計算して返す。
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { MAX_SKILLS, PARTY_SLOTS, STAT_KEYS, STAT_LABEL, skillSource, slotsOf } from './build';
+import type { BuildMember, BuildSheet } from './build';
+import { RULES } from './consult';
+import { FAMILY_LABEL, FAMILY_ORDER, KIND_LABEL, RANK_ORDER, search, skillsByMoves, traitWhen, unpackResist } from './dictionary';
+import type { Dq4Dictionary } from './dictionary';
+import { NATURES, PLUS_MAX, lineagePlans } from './lineage';
+import { accessoryName, memberResist, memberStats, skillBonus } from './member';
+import { encodeShare } from './share';
+import { PIORA_RATE, RANGE_PRESETS, firstChance } from './turn-order';
+import { RESIST_KEYS } from './types';
+import type { Dq4Kind, Dq4Monster } from './types';
+
+const RANGE = RANGE_PRESETS[0].range;
+const STAT = z.enum(STAT_KEYS);
+const natures = NATURES.map((n) => n.name) as [string, ...string[]];
+const name = z.string().min(1).max(40);
+
+const raiseShape = {
+  raise_main: STAT.nullish().describe('系統ボーナスでいちばん上げる能力'),
+  raise_sub: STAT.nullish().describe('その次に上げる能力'),
+  nature: z.enum(natures).default('まじめ').describe('性格'),
+  skills: z.array(name).max(MAX_SKILLS).default([]).describe('スキル（3つまで）'),
+  accessory: z
+    .object({
+      kind: z.enum(['ring', 'neck', 'crown']).describe('ゆびわ・首かざり・かんむり'),
+      stats: z.array(STAT).min(1).max(6).describe('上がる能力。1つ・2つ・6つ（全部）のどれか'),
+      traits: z.array(name).max(2).default([]).describe('付ける特性（2つまで。付けた数だけ強化した扱い）'),
+    })
+    .nullish(),
+};
+const memberShape = z.object({ monster: name, size: z.enum(['S', 'L']), ...raiseShape, role: z.string().max(200).optional().describe('構築シートに書く役割') });
+const rivalShape = z.object({ name: z.string().max(30), speed: z.number().int().min(1).max(9999) });
+
+/** 名前が間違っていたときに返す。近い名前を添えて、AI が自分で直せるようにする */
+class NameError extends Error {}
+
+function must<T>(map: Map<string, T>, kind: Dq4Kind, value: string, dict: Dq4Dictionary): T {
+  const hit = map.get(value);
+  if (hit) return hit;
+  const near = search(dict, value, kind, 5).hits.map((h) => h.name);
+  throw new NameError(`${KIND_LABEL[kind]}「${value}」はデータにありません。${near.length > 0 ? `近い名前: ${near.join('、')}` : 'search で正しい名前を探してください。'}`);
+}
+
+type RaiseInput = z.infer<z.ZodObject<typeof raiseShape>>;
+
+function toMember(dict: Dq4Dictionary, monster: string, size: 'S' | 'L', r: RaiseInput, role?: string): BuildMember {
+  must(dict.monsters, 'monster', monster, dict);
+  for (const s of r.skills) must(dict.skills, 'skill', s, dict);
+  const acc = r.accessory;
+  if (acc) {
+    const n = new Set(acc.stats).size;
+    if (![1, 2, 6].includes(n)) throw new NameError('アクセサリーの stats は、1つ・2つ・6つのどれかにしてください。');
+    for (const t of acc.traits) if (!must(dict.traits, 'trait', t, dict).acc) throw new NameError(`特性「${t}」はアクセサリーに付けられません。`);
+  }
+  return {
+    monster,
+    size,
+    skills: [...new Set(r.skills)],
+    raise: { main: r.raise_main ?? null, sub: r.raise_sub && r.raise_sub !== r.raise_main ? r.raise_sub : null, nature: r.nature },
+    ...(acc ? { acc: { kind: acc.kind, stats: STAT_KEYS.filter((k) => acc.stats.includes(k)), traits: [...new Set(acc.traits)] } } : {}),
+    ...(role ? { role } : {}),
+  };
+}
+
+const statsText = (v: number[]) => STAT_KEYS.map((k, i) => `${STAT_LABEL[k]}${v[i]}`).join(' ');
+const resistText = (list: { key: string; value: number }[]) => list.filter((r) => r.value !== 0).map((r) => `${r.key}${r.value}`).join(' ') || 'すべて0';
+const actionsOf = (m: Dq4Monster, size: 'S' | 'L') => (m.traits ?? []).filter((t) => (size === 'L' || !t.l) && /回行動$/.test(t.name)).map((t) => t.name)[0] ?? '1回行動';
+/** いつも保証される行動回数 */
+const sureActions = (label: string) => (label.startsWith('2') ? 2 : 1);
+
+function memberLines(dict: Dq4Dictionary, m: BuildMember): string[] {
+  const monster = dict.monsters.get(m.monster)!;
+  const plan = m.raise.main ? lineagePlans(monster.fam, m.raise.main, m.raise.sub)[0] : null;
+  return [
+    `【${m.monster}】${m.size}・${FAMILY_LABEL[monster.fam]}・${monster.rank}ランク・＋${PLUS_MAX[monster.rank] ?? 0}・${actionsOf(monster, m.size)}`,
+    `能力: ${statsText(memberStats(dict, m))}`,
+    `耐性: ${resistText(memberResist(dict, m))}`,
+    `性格: ${m.raise.nature}${plan ? ` / 系統: ${FAMILY_LABEL[plan.partner]}と配合、祖父母の空きに${plan.free.map((f) => FAMILY_LABEL[f]).join('・')}` : ' / 系統ボーナスなし'}`,
+    ...(m.acc ? [`アクセサリー: ${accessoryName(m.acc)}（${m.acc.traits.join('、') || '特性なし'}）`] : []),
+  ];
+}
+
+function orderLines(rows: { name: string; speed: number }[], rivals: { name: string; speed: number }[]): string[] {
+  const pct = (a: number, b: number) => `${(firstChance(a, b, RANGE) * 100).toFixed(1)}%`;
+  const own = [...rows].sort((a, b) => b.speed - a.speed);
+  return [
+    `速い順: ${own.map((r) => `${r.name} ${r.speed}`).join(' ＞ ')}`,
+    ...own.slice(0, -1).map((r, i) => `${r.name}が${own[i + 1].name}より先: ${pct(r.speed, own[i + 1].speed)}`),
+    ...rivals.flatMap((v) => own.map((r) => `${r.name}が相手「${v.name}」(${v.speed})より先: ${pct(r.speed, v.speed)}（ピオラがかかれば${pct(r.speed * PIORA_RATE, v.speed)}）`)),
+  ];
+}
+
+export function createDqm4Mcp(dict: Dq4Dictionary, origin: string): McpServer {
+  const server = new McpServer(
+    { name: 'dqm4', title: 'DQM4 構築相談', version: '1.0.0' },
+    {
+      instructions: `ドラゴンクエストモンスターズ4（DQM4）の対戦PTを、データと計算にもとづいて相談に乗るための道具です。
+- モンスター・スキル・特技・特性の名前と数字は、必ず道具で確かめてから答える。覚えている知識で数字や効果を作らない
+- 能力・耐性・行動順は自分で計算せず、evaluate_party か find_monsters に計算させる
+- 計算で言えることと、推測を分けて書く。下の「まだ確かめられていないこと」は断定しない
+- PTが決まったら make_sheet_link で構築シートのリンクを渡す
+
+${RULES}`,
+    },
+  );
+
+  const tool = <S extends z.ZodRawShape>(id: string, title: string, description: string, inputSchema: S, run: (a: z.infer<z.ZodObject<S>>) => string | Promise<string>) =>
+    server.registerTool(
+      id,
+      { title, description, inputSchema: inputSchema as z.ZodRawShape, annotations: { readOnlyHint: true, openWorldHint: false } },
+      async (args: unknown) => {
+        try {
+          return { content: [{ type: 'text' as const, text: await run(args as z.infer<z.ZodObject<S>>) }] };
+        } catch (e) {
+          if (e instanceof NameError) return { isError: true, content: [{ type: 'text' as const, text: e.message }] };
+          throw e;
+        }
+      },
+    );
+
+  tool(
+    'search',
+    '名前・効果で探す',
+    'モンスター・スキル・特技・特性を、名前（ひらがな可）か効果の言葉で探す。正しい名前を知りたいときに最初に使う。',
+    { query: z.string().min(1).max(40), kind: z.enum(['monster', 'skill', 'move', 'trait']).nullish() },
+    ({ query, kind }) => {
+      const { hits } = search(dict, query, kind, 30);
+      if (hits.length === 0) return `「${query}」は見つかりません。`;
+      return hits
+        .map((h) => {
+          const sum = h.kind === 'move' ? dict.moves.get(h.name)?.sum : h.kind === 'trait' ? dict.traits.get(h.name)?.sum : h.kind === 'monster' ? `${dict.monsters.get(h.name)?.rank}ランク・${FAMILY_LABEL[dict.monsters.get(h.name)?.fam ?? ''] ?? ''}` : '';
+          return `${KIND_LABEL[h.kind]}「${h.name}」${sum ? ` ${sum}` : ''}`;
+        })
+        .join('\n');
+    },
+  );
+
+  tool(
+    'get_details',
+    '1件の詳しい中身',
+    'モンスター（特性・耐性・基礎値・スキル・配合）、スキル（何ptで何を覚えるか・手に入れ方）、特技、特性を1件くわしく見る。',
+    { kind: z.enum(['monster', 'skill', 'move', 'trait']), name },
+    ({ kind, name: n }) => {
+      if (kind === 'monster') {
+        const m = must(dict.monsters, 'monster', n, dict);
+        const breed = (m.get ?? []).flatMap((g) => (g.how === 'breed' ? g.recipes : []));
+        return [
+          `${m.name}（${FAMILY_LABEL[m.fam]}・${m.rank}ランク・ふだん${m.size}）`,
+          `基礎値: ${statsText(STAT_KEYS.map((k) => m.cap[k]))}`,
+          `はじめから持つスキル: ${m.skill ?? '不明'}`,
+          '特性（Lは、Lサイズのときだけ）:',
+          ...(m.traits ?? []).map((t) => `- ${t.name}［${traitWhen(t.lv, Boolean(t.l))}］${dict.traits.get(t.name)?.sum ?? ''}`),
+          ...(m.res ? (['S', 'L'] as const).map((s) => `耐性${s}: ${resistText(unpackResist(m.res!, s))}`) : []),
+          ...breed.slice(0, 4).map((r) => `配合（${r.kind}）: ${r.grand ? r.grand.map((p) => p.join('×')).join(' と ') : (r.parents ?? []).map((p) => ('m' in p ? p.m : 'fam' in p ? FAMILY_LABEL[p.fam] : p.text)).join(' × ')}`),
+        ].join('\n');
+      }
+      if (kind === 'skill') {
+        const s = must(dict.skills, 'skill', n, dict);
+        const src = skillSource(dict, n);
+        const up = skillBonus(dict, [n]).flatMap((v, i) => (v > 0 ? [`${STAT_LABEL[STAT_KEYS[i]]}＋${v}`] : []));
+        return [
+          `スキル「${s.name}」（最大${s.max ?? '？'}pt）`,
+          up.length > 0 ? `全部振ると: ${up.join(' ')}` : '',
+          ...(s.stages ?? [])
+            .filter((x) => !/\+\d+$/.test(x.name))
+            .map((x) => {
+              const v = x.type === 'move' ? dict.moves.get(x.name) : undefined;
+              return `- ${x.pt}pt ${x.name}（${[v && `MP${v.mp}`, v?.target, v?.el, x.power].filter(Boolean).join('・')}）${v?.sum ?? dict.traits.get(x.name)?.sum ?? ''}`;
+            }),
+          src.holders.length > 0 ? `はじめから持つ: ${src.holders.slice(0, 10).map((m) => m.name).join('、')}` : '',
+          ...src.ways.map((w) => `入手: ${w.how}${w.at ? ` ${w.at}` : ''}${w.note ? ` ${w.note}` : ''}`),
+          ...src.recipes.map((r) => `進化で作る: ${r.from.map((f) => f.skill).join(' と ')}`),
+        ]
+          .filter(Boolean)
+          .join('\n');
+      }
+      if (kind === 'move') {
+        const v = must(dict.moves, 'move', n, dict);
+        return [
+          `特技「${v.name}」（${v.cat}・MP${v.mp}・${v.target ?? ''}${v.el ? `・${v.el}` : ''}）${v.sum ?? ''}`,
+          ...(dict.moveSkills.get(n) ?? []).map((u) => `- ${u.skill.name} ${u.pt}pt ${u.power ?? ''}`),
+        ].join('\n');
+      }
+      const t = must(dict.traits, 'trait', n, dict);
+      const of = (l: boolean) => dict.data.monsters.filter((m) => m.traits?.some((x) => x.name === n && Boolean(x.l) === l)).map((m) => m.name);
+      const list = (x: string[]) => (x.length > 40 ? `${x.slice(0, 40).join('、')} ほか${x.length - 40}体` : x.join('、') || 'いない');
+      return [
+        `特性「${t.name}」${t.sum ?? ''}`,
+        `S でも L でも使える: ${list(of(false))}`,
+        `L のときだけ使える: ${list(of(true))}`,
+        t.acc ? `アクセサリーに付けられる（${t.acc.gold}G、${t.acc.mats.map(([a, b]) => `${a}×${b}`).join('、')}）` : 'アクセサリーには付けられない',
+      ].join('\n');
+    },
+  );
+
+  tool(
+    'find_monsters',
+    '条件でモンスターを探して比べる',
+    '全573体から、特性・行動回数・耐性・能力の条件で絞り、同じ育て方（性格・系統・スキル・アクセサリー）をしたときの仕上がりの能力で並べる。アタッカーや支援役の候補を選ぶときに使う。',
+    {
+      size: z.enum(['S', 'L']),
+      traits: z.array(name).max(4).default([]).describe('全部持っていること'),
+      min_actions: z.number().int().min(1).max(2).default(1).describe('毎ターン必ず動ける回数。2なら「2回行動」「2〜3回行動」だけ'),
+      min_resist: z.partialRecord(z.enum(RESIST_KEYS), z.number().int().min(-25).max(150)).default({}).describe('耐性の下限。例 {"休み":100}'),
+      min_stats: z.partialRecord(STAT, z.number().int().min(0)).default({}).describe('仕上がりの能力の下限'),
+      family: z.enum(FAMILY_ORDER as [string, ...string[]]).nullish(),
+      rank: z.enum(RANK_ORDER as [string, ...string[]]).nullish(),
+      ...raiseShape,
+      sort: STAT.default('attack'),
+      order: z.enum(['desc', 'asc']).default('desc').describe('遅いモンスターを探すなら asc'),
+      limit: z.number().int().min(1).max(30).default(12),
+    },
+    (a) => {
+      for (const t of a.traits) must(dict.traits, 'trait', t, dict);
+      const at = STAT_KEYS.indexOf(a.sort);
+      const rows = dict.data.monsters
+        .filter(
+          (m) =>
+            (!a.family || m.fam === a.family) &&
+            (!a.rank || m.rank === a.rank) &&
+            a.traits.every((t) => m.traits?.some((x) => x.name === t && (a.size === 'L' || !x.l))) &&
+            sureActions(actionsOf(m, a.size)) >= a.min_actions,
+        )
+        .map((m) => {
+          const member = toMember(dict, m.name, a.size, a);
+          return { m, stats: memberStats(dict, member), resist: memberResist(dict, member) };
+        })
+        .filter(
+          (r) =>
+            Object.entries(a.min_resist).every(([k, v]) => (r.resist.find((x) => x.key === k)?.value ?? 0) >= (v ?? 0)) &&
+            STAT_KEYS.every((k, i) => r.stats[i] >= (a.min_stats[k] ?? 0)),
+        )
+        .sort((x, y) => (a.order === 'asc' ? x.stats[at] - y.stats[at] : y.stats[at] - x.stats[at]));
+      if (rows.length === 0) return '条件に合うモンスターはいません。条件をゆるめてください。';
+      return [
+        `${rows.length}体（${STAT_LABEL[a.sort]}の${a.order === 'asc' ? '低い' : '高い'}順に${Math.min(a.limit, rows.length)}体）。能力は同じ育て方をしたときの仕上がり`,
+        ...rows.slice(0, a.limit).map(({ m, stats, resist }) => {
+          const status = ['混乱', '眠り', 'マヒ', '休み', '即死'].map((k) => `${k}${resist.find((x) => x.key === k)?.value ?? 0}`).join(' ');
+          const traits = (m.traits ?? []).filter((t) => a.size === 'L' || !t.l).map((t) => t.name).join('/');
+          return `${m.name}（${m.rank}・${FAMILY_LABEL[m.fam]}・${actionsOf(m, a.size)}）${statsText(stats)} | ${status} | ${traits}`;
+        }),
+      ].join('\n');
+    },
+  );
+
+  tool(
+    'find_skills',
+    '特技を覚えるスキルを探す',
+    '欲しい特技を、1つのスキルで全部覚えるもの（all）か、どれかを覚えるもの（any）を探す。',
+    { moves: z.array(name).min(1).max(6), mode: z.enum(['all', 'any']).default('all') },
+    ({ moves, mode }) => {
+      for (const m of moves) must(dict.moves, 'move', m, dict);
+      const rows = skillsByMoves(dict, moves, mode === 'all' ? 'and' : 'or');
+      if (rows.length === 0) return '全部を覚えるスキルはありません。mode を any にしてください。';
+      return rows.slice(0, 30).map(({ skill, hits }) => `${skill.name}（最大${skill.max ?? '？'}pt）${hits.map((h) => `${h.name} ${h.pt}pt`).join('、')}`).join('\n');
+    },
+  );
+
+  const partyShape = { members: z.array(memberShape).min(1).max(PARTY_SLOTS), rivals: z.array(rivalShape).max(6).default([]).describe('行動順を比べる相手') };
+  const party = (members: z.infer<typeof memberShape>[]) => {
+    const out = members.map((m) => toMember(dict, m.monster, m.size, m, m.role));
+    if (new Set(out.map((m) => m.monster)).size !== out.length) throw new NameError('同じモンスターは1体までにしてください。');
+    if (slotsOf(out) > PARTY_SLOTS) throw new NameError(`枠が足りません（S は1枠、L は2枠で、全部で${PARTY_SLOTS}枠）。`);
+    return out;
+  };
+
+  tool(
+    'evaluate_party',
+    'PTの能力・耐性・行動順を計算する',
+    'PTの1体ずつの仕上がりの能力・耐性・最適な系統と、味方どうし・相手との行動順の確率を計算する。1体だけの計算にも使える。',
+    partyShape,
+    ({ members, rivals }) => {
+      const list = party(members);
+      const rows = list.map((m) => ({ name: m.monster, speed: memberStats(dict, m)[4] }));
+      return [...list.flatMap((m) => [...memberLines(dict, m), '']), `行動順（素早さ×${RANGE.min}〜${RANGE.max}。この幅は未確定）`, ...orderLines(rows, rivals)].join('\n');
+    },
+  );
+
+  tool(
+    'make_sheet_link',
+    '構築シートのリンクを作る',
+    '決まったPTを、構築シート（能力・系統・スキル・行動順をまとめた1枚）として開けるリンクにする。使う人はそこから画像で保存したり、自分のPTとして取り込んだりできる。',
+    {
+      ...partyShape,
+      title: z.string().max(60).default('').describe('構築の名前'),
+      aim: z.string().max(300).default('').describe('狙い'),
+      plans: z.array(z.object({ foe: z.string().max(40), plan: z.string().max(400) })).max(12).default([]).describe('相手別の動き'),
+    },
+    async ({ members, rivals, title, aim, plans }) => {
+      const sheet: BuildSheet = { title, aim, rivals, plans };
+      return `${origin}/dqm4/sheet#s=${await encodeShare({ members: party(members), sheet })}`;
+    },
+  );
+
+  return server;
+}

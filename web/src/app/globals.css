@@ -7,45 +7,56 @@
 @custom-variant landscape-short (@media (max-height: 500px) and (min-aspect-ratio: 4/3));
 
 :root {
+  /*
+   * 書体は端末に入っているものだけを使う（配信しない＝読み込みを増やさない）。
+   * Windows は BIZ UDP ゴシック（印刷物向けの、小さくても読みやすい書体）、iPhone・Mac はヒラギノ
+   */
+  --font-jp:
+    "BIZ UDPGothic", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", Meiryo,
+    system-ui, sans-serif;
+
   /* サーフェス（背景・面）*/
-  --background: #f4f6fb;
+  --background: #ffffff;
   --surface: #ffffff;
-  --foreground: #1b2233;
-  --muted: #5b6478;
-  --border: #dfe3ee;
+  --foreground: #1a1a1a;
+  --muted: #5c5c5c;
+  --border: #cfcfcb;
 
   /* ブランドカラー（見出し・ヘッダー）。
-     押せるものの色は --action（紺）に統一する。--brand-500 はスライム系の色と同じなので、
+     押せるものの色は --action（墨）に統一する。--brand-500 はスライム系の色と同じなので、
      操作の色には使わず、飾り（ヒーローのグラデーションなど）に限る */
-  --brand-900: #101a3a;
-  --brand-700: #1e3a8a;
+  --brand-900: #1a1a1a;
+  --brand-700: #1a1a1a;
   --brand-500: #2a78d6;
   --action: var(--brand-700);
-  --action-hover: var(--brand-900);
+  --action-hover: #000000;
 
   /* 面の段階 */
-  --surface-sunken: #eef1f8;
-  --surface-hover: #f2f5fc;
-  --surface-selected: #e8eefc;
+  --surface-sunken: #f1f1ee;
+  --surface-hover: #f7f7f4;
+
+  /* 蛍光マーカー。「いま見ているもの」「探しているもの」だけに引く（飾りには使わない） */
+  --surface-selected: #fff3a3;
+  --marker: #ffe04d;
 
   /* フォーカスリング（キーボード操作で今どこにいるか）。紺の上では白にする */
-  --focus-ring: #1e3a8a;
+  --focus-ring: #0b5fd0;
 
   /* グラフの棒（1色・中立）と下地 */
-  --chart-bar: #52607a;
-  --chart-track: #e6e9f2;
+  --chart-bar: #5c5c5c;
+  --chart-track: #e6e6e2;
 
   /* 無効なボタン（淡い色だと押せそうに見えるので、灰色に固定する） */
-  --disabled-bg: #e6e9f2;
-  --disabled-fg: #7a8396;
+  --disabled-bg: #e6e6e2;
+  --disabled-fg: #767676;
 
   /* 影は3段階。カード／浮いた部品（下部バー・トースト）／重ね表示 */
-  --shadow-card: 0 1px 2px rgb(16 26 58 / 0.06);
-  --shadow-raised: 0 4px 12px rgb(16 26 58 / 0.1);
+  --shadow-card: none;
+  --shadow-raised: none;
   --shadow-overlay: 0 12px 32px rgb(16 26 58 / 0.18);
 
   /* 固定ヘッダーの高さ（フォーカスした要素がヘッダーの下に隠れないように使う） */
-  --header-h: 56px;
+  --header-h: 52px;
 
   /*
    * スマホ（640px 未満）だけ画面下に出るタブバーの高さ（ノッチの余白込み）。
@@ -92,13 +103,27 @@
    * 系統色の上に「文字」は置かない（選択中の表現は淡い背景＋系統色の枠＋✓で示す）。
    */
   --family-slime-on: #ffffff;
-  --family-beast-on: #101a3a;
-  --family-dragon-on: #101a3a;
-  --family-material-on: #101a3a;
-  --family-unknown-on: #101a3a;
+  --family-beast-on: #1a1a1a;
+  --family-dragon-on: #1a1a1a;
+  --family-material-on: #1a1a1a;
+  --family-unknown-on: #1a1a1a;
   --family-nature-on: #ffffff;
   --family-zombie-on: #ffffff;
-  --family-demon-on: #101a3a;
+  --family-demon-on: #1a1a1a;
+
+  /*
+   * 系統の見出し帯。帯には名前を文字で載せるので、小さい文字でも 4.5:1 以上になる濃さにする
+   * （スライム系と悪魔系だけ、アイコンの地の色より少し濃い）
+   */
+  --band-slime: #226cc6;
+  --band-beast: var(--family-beast);
+  --band-dragon: var(--family-dragon);
+  --band-material: var(--family-material);
+  --band-unknown: var(--family-unknown);
+  --band-nature: #007a00;
+  --band-zombie: var(--family-zombie);
+  --band-demon: #d03332;
+  --band-demon-on: #ffffff;
 
   /* 状態色（配合の成否など。系統色とは役割を分ける） */
   --status-ok: #157f4d;
@@ -117,16 +142,22 @@
   --color-muted: var(--muted);
   --color-line: var(--border);
   --color-brand: var(--brand-700);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jp);
+
+  /* 角は四角。紙の表に合わせ、丸めるのはチェックの丸など形に意味があるものだけ（rounded-full） */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
 }
 
 /* MVPはライトテーマ固定（ダークテーマ対応は将来課題） */
 
 @media (max-width: 639.98px) {
   :root {
-    --header-h: 52px;
-    --bottom-nav-h: calc(56px + env(safe-area-inset-bottom));
+    --header-h: 44px;
+    --bottom-nav-h: calc(48px + env(safe-area-inset-bottom));
   }
 }
 
@@ -149,9 +180,7 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family:
-    var(--font-geist-sans), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
-    "Yu Gothic", Meiryo, system-ui, sans-serif;
+  font-family: var(--font-jp);
   /* 日本語の行頭禁則を厳しめに（「ー」「っ」などで行が始まらないように） */
   line-break: strict;
 }
@@ -223,6 +252,16 @@ details[open] > summary::before {
   outline-color: #ffffff;
 }
 
+/* 入力欄は、枠に重ねて出す（外側に出すと枠が二重に見える） */
+.field:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 画面を移ったときにフォーカスを移す見出し。押せるものではないので、輪は出さない（読み上げの位置だけ移す） */
+:is(h1, h2, h3)[tabindex='-1']:focus-visible {
+  outline: none;
+}
+
 /* 見えない input を包んだラベル（ファイル選択など）は、ラベル側にリングを出す */
 label:has(> input.sr-only:focus-visible) {
   outline: 3px solid var(--focus-ring);
@@ -273,7 +312,7 @@ label:has(> input.sr-only:focus-visible) {
     @apply w-full rounded-lg border bg-white px-3 text-base;
     transition-property: border-color, box-shadow;
     transition-duration: 150ms;
-    border-color: var(--border);
+    border-color: #767676;
     color: var(--foreground);
     min-height: var(--tap-target);
   }
@@ -285,7 +324,7 @@ label:has(> input.sr-only:focus-visible) {
 
   .field:focus:not(:focus-visible) {
     outline: none;
-    box-shadow: 0 0 0 3px rgb(30 58 138 / 0.12);
+    box-shadow: inset 0 0 0 1px var(--action);
   }
 
   /*
@@ -334,13 +373,12 @@ label:has(> input.sr-only:focus-visible) {
 
   .btn-outline {
     @apply border bg-white;
-    border-color: var(--border);
+    border-color: var(--foreground);
     color: var(--foreground);
   }
 
   .btn-outline:not(:disabled):hover {
-    background: var(--surface-hover);
-    border-color: #c9d0e0;
+    background: var(--surface-sunken);
   }
 
   /* 消すなど、取り返しの付きにくい操作 */
@@ -358,6 +396,9 @@ label:has(> input.sr-only:focus-visible) {
   /* 目立たせない操作（文字だけ。押せる範囲は 44px を保つ） */
   .btn-ghost {
     color: var(--action);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
   }
 
   .btn-ghost:not(:disabled):hover {
@@ -369,6 +410,251 @@ label:has(> input.sr-only:focus-visible) {
     @apply rounded-xl border bg-white p-4;
     border-color: var(--border);
     box-shadow: var(--shadow-card);
+  }
+
+  /* 囲み（注意書き・開閉する付け足し）。地の色だけで区切る */
+  .panel {
+    @apply p-3;
+    background: var(--surface-sunken);
+  }
+
+  /* 節の見出し: 太い罫線を下に引く（表の頭と同じ線） */
+  .rule-head {
+    padding-bottom: 0.25rem;
+    border-bottom: 2px solid var(--foreground);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  /* 見出し帯: 一覧の区切り。モンスターは系統の色、ほかは墨 */
+  .band {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #ffffff;
+    background: var(--foreground);
+  }
+
+  /* ツメ: 系統へ飛ぶ索引。スマホは紙面の右端、PC は一覧の上に横並び */
+  .tsume {
+    position: fixed;
+    right: 0;
+    top: calc(var(--header-h) + 9.5rem);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .tsume > button {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 2.75rem;
+    cursor: pointer;
+  }
+
+  .tsume-label {
+    display: none;
+  }
+
+  /* 背の低い画面では縦に8つ入らないので、PC と同じ横並びにする */
+  @media (min-width: 1024px), (max-height: 620px) {
+    .tsume {
+      position: static;
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+
+    .tsume > button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.375rem;
+      flex: 1 1 0;
+      width: auto;
+      min-width: 0;
+      height: 2.25rem;
+      font-size: 0.8125rem;
+      font-weight: 700;
+    }
+  }
+
+  /* PC では、一覧を送っても上に残す（細い一覧は、その枠の中で送るので枠の上端） */
+  @media (min-width: 1024px) {
+    .tsume {
+      position: sticky;
+      top: 0;
+      background: #ffffff;
+    }
+
+    .tsume-wide {
+      top: var(--header-h);
+    }
+
+    .tsume-wide .tsume-label {
+      display: inline;
+    }
+  }
+
+  /* どれか1つを選ぶ切り替え。枠を共有して並べ、選んだものを墨で塗る */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--foreground);
+    background: #ffffff;
+  }
+
+  .seg > button {
+    flex-shrink: 0;
+    min-height: 42px;
+    padding-inline: 0.875rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .seg > button + button {
+    border-left: 1px solid var(--foreground);
+  }
+
+  .seg > button:not(:disabled):hover {
+    background: var(--surface-sunken);
+  }
+
+  .seg > button:disabled {
+    cursor: not-allowed;
+    color: #767676;
+    background: var(--surface-sunken);
+  }
+
+  .seg > button:is([aria-pressed='true'], [aria-selected='true']) {
+    background: var(--foreground);
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* マーカーを引いた文字 */
+  .marked {
+    background: linear-gradient(transparent 45%, var(--marker) 45%, var(--marker) 92%, transparent 92%);
+    font-weight: 700;
+  }
+
+  /* 選んだ条件（特性・特技）。押すと外れる */
+  .picked {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: var(--tap-target);
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    background: var(--marker);
+    cursor: pointer;
+  }
+
+  .picked:hover {
+    text-decoration: line-through;
+  }
+
+  /* PT の編成表。4列の表で、L は2列ぶん */
+  .party-frame {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 2px solid var(--foreground);
+  }
+
+  .party-frame > li + li {
+    border-left: 1px solid var(--foreground);
+  }
+
+  .party-slot {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 8.25rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .party-slot:hover {
+    background: var(--surface-hover);
+  }
+
+  .party-slot[aria-pressed='true'] {
+    background: var(--surface-selected);
+  }
+
+  /* 決める項目の表（左が項目名、右が中身）。中身が押せる行は .sheet-value に button を使う */
+  .sheet {
+    border-top: 2px solid var(--foreground);
+  }
+
+  .sheet > * {
+    display: grid;
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sheet-label {
+    padding: 0.75rem 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.25rem;
+    background: var(--surface-sunken);
+  }
+
+  .sheet-value {
+    display: flex;
+    width: 100%;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.625rem;
+    text-align: left;
+  }
+
+  button.sheet-value {
+    cursor: pointer;
+  }
+
+  button.sheet-value:hover {
+    background: var(--surface-hover);
+  }
+
+  button.sheet-value[aria-pressed='true'] {
+    background: var(--surface-selected);
+  }
+
+  /* 能力の表（頭の行に能力名、下に数字） */
+  .stat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-table :is(th, td) {
+    border: 1px solid var(--border);
+    padding: 0.375rem 0.125rem;
+    text-align: center;
+  }
+
+  .stat-table thead :is(th, td) {
+    font-size: 0.75rem;
+    font-weight: 400;
+    background: var(--surface-sunken);
+    white-space: nowrap;
+  }
+
+  .stat-table tbody th {
+    font-size: 0.75rem;
+    font-weight: 400;
+    white-space: nowrap;
   }
 
   /*
@@ -418,11 +704,11 @@ label:has(> input.sr-only:focus-visible) {
 
   /*
    * 押して切り替えるチップ（絞り込みなど）。見た目は 36px でも、押せる範囲は 44px にする。
-   * 選択中は淡い背景＋濃い枠＋✓（系統色の上に白文字を置かない）
+   * 選択中は墨で塗る
    */
   .chip-toggle {
     @apply relative inline-flex min-h-9 items-center gap-1 rounded-lg border bg-white px-2.5 text-sm;
-    border-color: var(--border);
+    border-color: #8a8a86;
     color: var(--foreground);
   }
 
@@ -433,17 +719,10 @@ label:has(> input.sr-only:focus-visible) {
   }
 
   .chip-toggle[aria-pressed='true'] {
-    background: var(--surface-selected);
-    border-color: var(--action);
+    background: var(--foreground);
+    border-color: var(--foreground);
+    color: #ffffff;
     font-weight: 700;
-  }
-
-  /* ✓ は見た目だけ。読み上げでは aria-pressed が「押されている」と伝えるので、代替テキストを空にする */
-  .chip-toggle[aria-pressed='true']::before {
-    content: '✓';
-    content: '✓' / '';
-    font-weight: 700;
-    color: var(--action);
   }
 
   /* 本文へ飛ぶリンク（Tab を押したときだけ見える） */
@@ -463,9 +742,9 @@ label:has(> input.sr-only:focus-visible) {
     color: var(--muted);
   }
 
-  /* 系統アイコンの下地（丸いチップ） */
+  /* 系統アイコンの下地（表のマス目に合わせた四角） */
   .family-chip {
-    @apply grid shrink-0 place-items-center rounded-full;
+    @apply grid shrink-0 place-items-center;
   }
 
   /* ランクはテキストで表記する */
@@ -476,7 +755,7 @@ label:has(> input.sr-only:focus-visible) {
 
   /*
    * 文の中の名前を押せるようにしたもの（手順の名前 → 図でその場所を見る）。
-   * 行が青いリンクだらけにならないよう、文字色は本文のまま点線の下線だけ付ける。
+   * 行が青いリンクだらけにならないよう、文字色は本文のまま薄い下線だけ付ける。
    * 押せる範囲は上下に広げる（見た目の行の高さは変えない）
    */
   .locate-link {
@@ -484,9 +763,9 @@ label:has(> input.sr-only:focus-visible) {
     text-align: left;
     border-radius: 4px;
     text-decoration-line: underline;
-    text-decoration-style: dotted;
-    text-decoration-color: color-mix(in srgb, var(--muted) 45%, transparent);
-    text-underline-offset: 4px;
+    text-decoration-thickness: 1px;
+    text-decoration-color: #9a9a96;
+    text-underline-offset: 3px;
   }
 
   .locate-link::after {

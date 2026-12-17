@@ -76,21 +76,18 @@ export function TitleSwitcher() {
   // （箱に入れるとボタンに見えて押したくなるので、ただの文字にする）
   if (['/battle', '/dqm4'].some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return (
-      <span className="whitespace-nowrap text-sm text-white/85">
-        <span className="sr-only lg:not-sr-only">対象タイトル </span>
-        <span className="font-bold text-white">DQM4</span>
-        <span className="text-white/85"> 専用</span>
+      <span className="whitespace-nowrap text-sm font-bold">
+        <span className="sr-only">対象タイトル </span>DQM4
       </span>
     );
   }
 
   return (
-    <label className="flex items-center gap-2 text-sm text-white/85">
+    <label className="flex items-center gap-2 text-sm">
       <span className="hidden whitespace-nowrap lg:inline">対象タイトル</span>
       {/* 文字は 16px（iOS で入力欄を押したときに画面が拡大されないように） */}
-      {/* 紺のヘッダーになじむ半透明のチップ。開いたときの選択肢は文字色を戻す */}
       <select
-        className="min-h-11 max-w-[40vw] cursor-pointer rounded-lg border border-white/30 bg-white/10 px-3 text-base font-semibold text-white transition-colors hover:bg-white/20 sm:max-w-[11rem] lg:max-w-none landscape-short:max-w-[9rem] [&>option]:text-[var(--foreground)]"
+        className="min-h-9 max-w-[40vw] cursor-pointer rounded-lg border border-[var(--foreground)] bg-white px-2 text-base font-bold sm:max-w-[11rem] lg:max-w-none landscape-short:max-w-[9rem]"
         aria-label="対象タイトル"
         value={titleId}
         onChange={(e) => setTitleId(e.target.value)}

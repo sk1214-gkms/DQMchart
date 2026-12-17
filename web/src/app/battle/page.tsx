@@ -6,6 +6,7 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent } from 'react';
 import { DataPanel } from '@/components/battle/DataPanel';
+import { PageHead } from '@/components/PageHead';
 import { PartyPanel } from '@/components/battle/PartyPanel';
 import { RecordPanel } from '@/components/battle/RecordPanel';
 import { StatsPanel } from '@/components/battle/StatsPanel';
@@ -97,54 +98,48 @@ export default function BattlePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-xl font-bold">対戦ノート</h1>
-        {/* 説明は初めて開いたときだけ（記録が入ったら、入力を上に詰める） */}
-        {note.matches.length === 0 && (
-          <p className="text-sm text-[var(--muted)]">
-            DQM4 のオンライン対戦の結果を記録して、よく当たる相手・苦手な相手・構築ごとの勝率を見ます。記録はこのブラウザにだけ保存されます。
-          </p>
-        )}
-      </div>
+      <PageHead title="対戦ノート">
+        <div
+          role="tablist"
+          aria-label="対戦ノートの画面"
+          className="seg max-w-full overflow-x-auto [scrollbar-width:none]"
+          onKeyDown={onTabKeyDown}
+        >
+          {tabs.map((t) => {
+            const selected = tab === t.id;
+            return (
+              <button
+                key={t.id}
+                ref={(el) => {
+                  tabRefs.current[t.id] = el;
+                }}
+                id={tabDomId(t.id)}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                aria-controls={selected ? panelDomId(t.id) : undefined}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectTab(t.id)}
+              >
+                {t.label}
+                {t.id === 'stats' && seasonCount > 0 && (
+                  <span className="ml-1 text-xs tabular-nums">
+                    ({seasonCount}
+                    <span className="sr-only">試合</span>)
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </PageHead>
 
-      <div
-        role="tablist"
-        aria-label="対戦ノートの画面"
-        className="flex gap-1 overflow-x-auto border-b border-[var(--border)]"
-        onKeyDown={onTabKeyDown}
-      >
-        {tabs.map((t) => {
-          const selected = tab === t.id;
-          return (
-            <button
-              key={t.id}
-              ref={(el) => {
-                tabRefs.current[t.id] = el;
-              }}
-              id={tabDomId(t.id)}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-controls={selected ? panelDomId(t.id) : undefined}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => selectTab(t.id)}
-              className={`min-h-11 shrink-0 whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors min-[360px]:px-4 ${
-                selected
-                  ? 'border-[var(--action)] font-bold text-[var(--action)]'
-                  : 'border-transparent text-[var(--muted)] hover:text-[var(--foreground)]'
-              }`}
-            >
-              {t.label}
-              {t.id === 'stats' && seasonCount > 0 && (
-                <span className="ml-1 text-xs tabular-nums">
-                  ({seasonCount}
-                  <span className="sr-only">試合</span>)
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {/* 説明は初めて開いたときだけ（記録が入ったら、入力を上に詰める） */}
+      {note.matches.length === 0 && (
+        <p className="text-sm text-[var(--muted)]">
+          記録はこのブラウザにだけ保存されます。
+        </p>
+      )}
 
       {saveError && (
         <p

@@ -1,37 +1,72 @@
 'use client';
 // サイト全体のナビゲーション。
-// - PC（640px 以上）: ヘッダーの中に横並び。今いる画面に下線。
-// - スマホ: 画面下に固定のタブバー（親指が届く位置）。主要な5画面だけ並べる。
-//   DQM4（じてん・対戦ノート）を先頭に置き、過去作の配合ツールのうち「調べる」「エディタ」はホームと PC から入る。
+// - PC（640px 以上）: ヘッダーの中に横並び。今いる画面は墨で塗る（本のツメ見出しの見立て）。
+// - スマホ: 画面下に固定のタブバー（親指が届く位置）。対戦で使う4つと、過去作をまとめた1つ。
+// 過去作の画面では、ヘッダーの下に過去作だけのナビ（ClassicNav）を足す。
 // 今いる画面には aria-current="page" を付ける（見た目だけでなく読み上げでも分かるように）。
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import type { IconName } from '@/components/Icon';
-import { Icon } from '@/components/Icon';
 
 interface NavItem {
   href: string;
   label: string;
-  /** スマホのタブバー用の短い名前。無いものはタブバーに出さない */
-  short?: string;
-  icon: IconName;
-  /** DQM4 専用の画面か（PC のナビで、過去作の配合ツールとの間に区切りを入れる） */
-  dqm4?: boolean;
+  /** スマホのタブバー用の短い名前 */
+  short: string;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { href: '/dqm4', label: 'DQM4 じてん', short: 'じてん', icon: 'search', dqm4: true },
-  { href: '/battle', label: '対戦ノート', short: '対戦', icon: 'note', dqm4: true },
-  { href: '/auto', label: '配合チャート', short: 'チャート', icon: 'tree' },
-  { href: '/list', label: '図鑑', short: '図鑑', icon: 'book' },
-  { href: '/monster', label: '調べる', icon: 'search' },
-  { href: '/simulate', label: 'シミュレータ', short: 'シミュ', icon: 'flask' },
-  { href: '/editor', label: 'エディタ', icon: 'pencil' },
+  { href: '/dqm4', label: 'じてん', short: 'じてん' },
+  { href: '/dqm4/build', label: 'PTを組む', short: 'PT' },
+  { href: '/dqm4/speed', label: '行動順', short: '行動順' },
+  { href: '/battle', label: '対戦ノート', short: '対戦' },
+  { href: '/classic', label: '過去作の配合', short: '過去作' },
 ];
 
-function isCurrent(pathname: string, href: string): boolean {
+/** 過去作（ジョーカー〜DQM3）の画面 */
+const CLASSIC_ITEMS: { href: string; label: string }[] = [
+  { href: '/auto', label: '配合チャート' },
+  { href: '/list', label: '図鑑' },
+  { href: '/monster', label: '調べる' },
+  { href: '/simulate', label: 'シミュレータ' },
+  { href: '/editor', label: 'エディタ' },
+];
+
+function under(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function isCurrent(pathname: string, href: string): boolean {
+  if (href === '/classic') return under(pathname, href) || CLASSIC_ITEMS.some((i) => under(pathname, i.href));
+  // /dqm4 の下には PT・行動順もある。いちばん長く合うものだけを「今いる画面」にする
+  const best = NAV_ITEMS.filter((i) => under(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  return best?.href === href;
+}
+
+/** 過去作の画面だけに出す、過去作の中のナビ */
+export function ClassicNav() {
+  const pathname = usePathname();
+  if (!CLASSIC_ITEMS.some((i) => under(pathname, i.href))) return null;
+  return (
+    <nav aria-label="過去作の配合ツール" className="border-b border-[var(--border)] bg-white">
+      <ul className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 [scrollbar-width:none] sm:px-4">
+        {CLASSIC_ITEMS.map((i) => {
+          const current = under(pathname, i.href);
+          return (
+            <li key={i.href} className="shrink-0">
+              <Link
+                href={i.href}
+                aria-current={current ? 'page' : undefined}
+                className={`flex min-h-11 items-center border-b-[3px] px-2.5 text-sm ${current ? 'border-[var(--action)] font-bold text-[var(--action)]' : 'border-transparent'}`}
+              >
+                {i.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
 }
 
 /** PC 用：ヘッダーの中の横並びナビ */
@@ -49,27 +84,24 @@ export function TopNav() {
   return (
     // スマホの横向き（landscape-short。globals.css で定義）も、下のタブバーをやめてここに並べる
     <nav aria-label="メインメニュー" className="hidden min-w-0 flex-1 sm:block landscape-short:block">
-      <ul ref={listRef} className="flex items-stretch gap-0.5 overflow-x-auto [scrollbar-width:none]">
-        {NAV_ITEMS.map((item, i) => {
+      <ul ref={listRef} className="flex items-stretch overflow-x-auto [scrollbar-width:none]">
+        {NAV_ITEMS.map((item) => {
           const current = isCurrent(pathname, item.href);
-          // DQM4 の画面と、過去作の配合ツールの間に区切りの線を入れる
-          const divider = i > 0 && NAV_ITEMS[i - 1].dqm4 && !item.dqm4;
+          // 過去作の手前に区切りの線を入れる
+          const divider = item.href === '/classic';
           return (
             <li
               key={item.href}
-              className={`shrink-0 ${divider ? 'ml-1.5 border-l border-white/25 pl-1.5' : ''}`}
+              className={`shrink-0 ${divider ? 'ml-2 border-l border-[var(--border)] pl-2' : ''}`}
             >
               <Link
                 href={item.href}
                 aria-current={current ? 'page' : undefined}
-                className={`relative flex h-[var(--header-h)] items-center whitespace-nowrap px-2.5 text-sm font-medium transition-colors lg:px-3 ${
-                  current ? 'text-white' : 'text-white/75 hover:text-white'
+                className={`flex h-[calc(var(--header-h)-2px)] items-center whitespace-nowrap px-3 text-sm ${
+                  current ? 'bg-[var(--foreground)] font-bold text-white' : 'hover:bg-[var(--surface-sunken)]'
                 }`}
               >
                 {item.label}
-                {current && (
-                  <span aria-hidden className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-white" />
-                )}
               </Link>
             </li>
           );
@@ -139,25 +171,20 @@ export function BottomNav() {
     <nav
       aria-label="メインメニュー"
       hidden={typing}
-      className="fixed inset-x-0 bottom-0 z-30 border-t bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_8px_rgb(16_26_58/0.06)] sm:hidden landscape-short:hidden"
-      style={{ borderColor: 'var(--border)' }}
+      className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-[var(--foreground)] bg-white pb-[env(safe-area-inset-bottom)] sm:hidden landscape-short:hidden"
     >
-      <ul className="grid h-14 grid-cols-5">
-        {NAV_ITEMS.filter((i) => i.short).map((item) => {
+      <ul className="grid h-[46px] grid-cols-5 divide-x divide-[var(--border)]">
+        {NAV_ITEMS.map((item) => {
           const current = isCurrent(pathname, item.href);
           return (
             <li key={item.href} className="flex">
               <Link
                 href={item.href}
                 aria-current={current ? 'page' : undefined}
-                className={`relative flex w-full flex-col items-center justify-center gap-0.5 text-xs transition-colors ${
-                  current ? 'font-bold text-[var(--action)]' : 'text-[var(--muted)]'
+                className={`flex w-full items-center justify-center text-[0.8125rem] font-bold ${
+                  current ? 'bg-[var(--foreground)] text-white' : ''
                 }`}
               >
-                {current && (
-                  <span aria-hidden className="absolute inset-x-4 top-0 h-[3px] rounded-b bg-[var(--action)]" />
-                )}
-                <Icon name={item.icon} className="h-6 w-6" />
                 {item.short}
               </Link>
             </li>

@@ -6,7 +6,11 @@ import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
 import { loadDictionary } from '@/lib/dqm4/load';
 
 export function DictionaryLoading() {
-  return <p className="text-sm text-[var(--muted)]">DQM4 のデータを読み込んでいます…</p>;
+  return (
+    <p aria-busy="true" className="text-sm text-[var(--muted)]">
+      読み込み中…
+    </p>
+  );
 }
 
 export function WithDictionary({ children }: { children: (dict: Dq4Dictionary) => ReactNode }) {

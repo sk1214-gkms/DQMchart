@@ -1,14 +1,12 @@
 'use client';
-// DQM4 の対戦PTを組む。1体ずつ、次の順に決めていく。
-//   ① 欲しい特性で探す → ② ほかの特性とステータスで比べてモンスターを決める
-//   → ③ 欲しい特技からスキルを決める → ④ そのスキルを持つモンスター・作り方を見る
-//   → ⑤ 上げたい能力から、系統ボーナスの系図と使える種族を見る → PTに入れる
-// 途中の内容はブラウザに残す（モンスターやスキルの中身を見に行って戻っても続きからできる）。
-import { Suspense, useEffect, useId, useMemo, useState, useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
+// 対戦PTを組む。ゲームの「パーティ編成」と同じく、4枠を直接編集する。
+// - 上: 編成表（4枠がいつも見える）
+// - 左: 編成中の1体のシート（決めたこと全部）
+// - 右: 選ぶ画面（モンスター・スキル・育て方）。スマホでは、シートの行を押すと選ぶ画面に切り替わり、選ぶと戻る
+// 選ぶ画面は URL（?p=）に残すので、スマホの「戻る」で閉じられる。
+import { Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Icon } from '@/components/Icon';
 import { announce } from '@/lib/announce';
 import {
   getNoteServerSnapshot,
@@ -19,18 +17,25 @@ import {
   subscribeNote,
   upsertParty,
 } from '@/lib/battle/store';
-import { BUILD_KEY, EMPTY_DRAFT, MAX_SKILLS, PARTY_SLOTS, STAT_LABEL, parseBuild, skillSource, slotsOf } from '@/lib/dqm4/build';
-import type { BuildDraft, BuildMember, BuildState } from '@/lib/dqm4/build';
+import { EMPTY_RAISE, MAX_SKILLS, PARTY_SLOTS, fits, patchMember, putMonster, removeMember, slotsOf } from '@/lib/dqm4/build';
+import type { BuildMember } from '@/lib/dqm4/build';
 import { traitHoldersBySize } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
-import { getKey, setKey, subscribeKey } from '@/lib/localStore';
 import { LineagePlanner } from '../lineage-planner';
-import { MoveFinder } from '../move-finder';
-import { MonsterChip, entryHref } from '../views';
+import { entryHref } from '../views';
 import type { Go } from '../views';
 import { DictionaryLoading, WithDictionary } from '../with-dictionary';
-import { SkillSourceView } from './skill-source';
-import { Candidate, CompareStep, TraitStep } from './steps';
+import { MemberSheet } from './member-sheet';
+import type { Panel } from './member-sheet';
+import { PartyWindow } from './party-window';
+import { PickAccessory } from './pick-accessory';
+import { PickMonster } from './pick-monster';
+import { PickSkill } from './pick-skill';
+import { useBuild } from './use-build';
+
+const HREF = '/dqm4/build';
+const WIDE = '(min-width: 1024px)';
+const PANELS: Panel[] = ['monster', 'skill', 'raise', 'acc'];
 
 export default function BuildPage() {
   // useSearchParams を使う部分は Suspense で包む（静的に描くページで必要）
@@ -41,261 +46,194 @@ export default function BuildPage() {
   );
 }
 
-function Step({ no, title, children }: { no: string; title: string; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="card flex flex-col gap-3">
-      <h2 id={id} data-step={no} tabIndex={-1} className="flex flex-wrap items-baseline gap-x-2 text-base font-bold">
-        <span className="text-[var(--action)]">{no}</span>
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-/** 描画が終わってから、その段の見出しへ移す（決めた段の部品は消えるので、次の段へ） */
-function toStep(no: string) {
-  requestAnimationFrame(() => {
-    const h = document.querySelector<HTMLElement>(`[data-step="${no}"]`);
-    h?.focus({ preventScroll: true });
-    h?.scrollIntoView({ block: 'start' });
-  });
-}
-
 function Build({ dict }: { dict: Dq4Dictionary }) {
   const router = useRouter();
   const params = useSearchParams();
-  const raw = useSyncExternalStore(
-    (cb) => subscribeKey(BUILD_KEY, cb),
-    () => getKey(BUILD_KEY),
-    () => null,
-  );
-  const state = useMemo(() => parseBuild(raw, dict), [raw, dict]);
-  const { members, draft } = state;
-  const save = (next: BuildState) => setKey(BUILD_KEY, JSON.stringify(next));
-  // 続けて書き換えても前の変更を消さないよう、保存済みの最新から作る
-  const setDraft = (patch: Partial<BuildDraft>) => {
-    const cur = parseBuild(getKey(BUILD_KEY), dict);
-    save({ ...cur, draft: { ...cur.draft, ...patch } });
-  };
+  const [state, update] = useBuild(dict);
+  const { members, active, find } = state;
+  const member = members[active] as BuildMember | undefined;
+  const opened = PANELS.find((p) => p === params.get('p')) ?? null;
   const go: Go = (kind, name) => router.push(entryHref(kind, name));
 
-  // じてんの特性の画面から来たとき（?t=特性）は、その特性で①を始める（PTに入れたものは残す）
-  const fromTrait = params.get('t');
-  useEffect(() => {
-    if (!fromTrait) return;
-    if (dict.traits.has(fromTrait)) {
-      const cur = parseBuild(getKey(BUILD_KEY), dict);
-      // その特性を S で使えるモンスターがいなければ、L から始める
-      const size = traitHoldersBySize(dict, fromTrait).both.length > 0 ? cur.draft.size : 'L';
-      setKey(BUILD_KEY, JSON.stringify({ ...cur, draft: { ...EMPTY_DRAFT, traits: [fromTrait], size } }));
+  // PC は選ぶ画面をいつも出す。開いていなければ、次に決めるところを出す
+  const next: Panel = !member ? 'monster' : member.skills.length < MAX_SKILLS ? 'skill' : 'raise';
+  const panel: Panel = !member ? 'monster' : (opened ?? next);
+  // スマホで選ぶ画面を出すか（1体もいないときは、最初からモンスターを選ぶ画面にする）
+  const picking = opened !== null || !member;
+
+  // 選ぶ画面を開く（URL を足すので、戻るで閉じられる）
+  const pushed = useRef(false);
+  const headRef = useRef<HTMLHeadingElement>(null);
+  const open = (p: Panel) => {
+    if (opened) window.history.replaceState(null, '', `${HREF}?p=${p}`);
+    else {
+      pushed.current = true;
+      window.history.pushState(null, '', `${HREF}?p=${p}`);
     }
-    window.history.replaceState(null, '', '/dqm4/build');
-  }, [fromTrait, dict]);
-
-  const monster = draft.monster ? (dict.monsters.get(draft.monster) ?? null) : null;
-  const used = slotsOf(members);
-  const duplicate = members.some((m) => m.monster === draft.monster);
-  const fits = used + slotsOf([draft]) <= PARTY_SLOTS;
-  const full = draft.skills.length >= MAX_SKILLS;
-
-  const toggleSkill = (name: string) => {
-    const on = draft.skills.includes(name);
-    if (!on && full) return;
-    const skills = on ? draft.skills.filter((s) => s !== name) : [...draft.skills, name];
-    setDraft({ skills });
-    announce(
-      on
-        ? `${name}を外しました`
-        : `スキルを${name}に決めました（${skills.length}/${MAX_SKILLS}）。手に入れ方は4番に出ます`,
-    );
+    if (!window.matchMedia(WIDE).matches) window.scrollTo({ top: 0 });
   };
-
-  const addMember = () => {
-    if (!draft.monster || duplicate || !fits) return;
-    const next: BuildMember = { monster: draft.monster, size: draft.size, skills: draft.skills, raise: draft.raise };
-    save({ members: [...members, next], draft: EMPTY_DRAFT });
-    announce(`${next.monster}をPTに入れました（${slotsOf([...members, next])}/${PARTY_SLOTS}枠）`);
-    toStep('PT');
+  const close = () => {
+    if (!opened) return;
+    if (pushed.current) window.history.back();
+    else window.history.replaceState(null, '', HREF);
+    pushed.current = false;
+    if (!window.matchMedia(WIDE).matches) window.scrollTo({ top: 0 });
   };
+  useEffect(() => {
+    if (opened && !window.matchMedia(WIDE).matches) headRef.current?.focus({ preventScroll: true });
+  }, [opened]);
+
+  // じてんから来たとき: ?t=特性 はその特性で探すところから、?m=モンスター はその1体を空いている枠へ
+  const fromTrait = params.get('t');
+  const fromMonster = params.get('m');
+  useEffect(() => {
+    if (!fromTrait && !fromMonster) return;
+    if (fromTrait && dict.traits.has(fromTrait)) {
+      // その特性を S で使えるモンスターがいなければ、L から始める
+      const onlyL = traitHoldersBySize(dict, fromTrait).both.length === 0;
+      update((s) => ({ ...s, active: s.members.length, find: { ...s.find, traits: [fromTrait], size: onlyL ? 'L' : s.find.size } }));
+      window.history.replaceState(null, '', `${HREF}?p=monster`);
+      return;
+    }
+    const m = fromMonster ? dict.monsters.get(fromMonster) : undefined;
+    if (m) {
+      update((s) => {
+        const there = s.members.findIndex((x) => x.monster === m.name);
+        if (there >= 0) return { ...s, active: there };
+        const at = { ...s, active: s.members.length };
+        const size = m.size === 'L' && fits(s.members, at.active, 'L') ? 'L' : 'S';
+        return putMonster(at, m.name, size);
+      });
+    }
+    window.history.replaceState(null, '', HREF);
+  }, [fromTrait, fromMonster, dict, update]);
+
+  const title = { monster: 'モンスターを選ぶ', skill: 'スキルを選ぶ', raise: '育て方', acc: 'アクセサリー' }[panel];
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <Link href="/dqm4" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--action)]">
-          <Icon name="chevron-right" className="h-4 w-4 rotate-180" />
-          DQM4 じてん
-        </Link>
-        <h1 className="text-lg font-bold">対戦PTを組む</h1>
-        <p className="text-xs text-[var(--muted)] [word-break:auto-phrase]">
-          特性 → モンスター → 特技・スキル → 手に入れ方 → 系統ボーナス の順に、1体ずつ決めます。途中の内容は残ります。
-        </p>
+      {/* スマホで選ぶ画面を出している間は編成表ごと隠れるので、画面の題名は外に置く */}
+      <h1 className="sr-only">対戦PTを組む</h1>
+      <div className={`flex-col gap-1 ${picking && member ? 'hidden lg:flex' : 'flex'}`}>
+        <PartyHead members={members} />
+        <PartyWindow
+          dict={dict}
+          state={state}
+          onSelect={(i) => {
+            update((s) => ({ ...s, active: i }));
+            if (i === members.length) open('monster');
+            else if (opened) window.history.replaceState(null, '', HREF);
+          }}
+        />
       </div>
 
-      <PartyCard
-        dict={dict}
-        members={members}
-        go={go}
-        onRemove={(name) => {
-          save({ ...state, members: members.filter((m) => m.monster !== name) });
-          announce(`${name}をPTから外しました`);
-          toStep('PT');
-        }}
-        onEdit={(m) => {
-          save({
-            members: members.filter((x) => x.monster !== m.monster),
-            draft: { ...EMPTY_DRAFT, monster: m.monster, size: m.size, skills: m.skills, raise: m.raise },
-          });
-          toStep('②');
-        }}
-      />
+      {/* 空いている枠に入れるときは、まだ決めたことが無いので、選ぶ表を画面の幅いっぱいに出す */}
+      <div className={member ? 'lg:grid lg:grid-cols-[23rem_minmax(0,1fr)] lg:items-start lg:gap-8' : ''}>
+        {/* PC では、右の長い一覧を送っても、決めたことが見えたままにする */}
+        <div
+          className={`flex-col lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:overflow-y-auto lg:overscroll-contain ${
+            !member ? 'hidden' : picking ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
+          {member && (
+            <MemberSheet
+              key={member.monster}
+              dict={dict}
+              member={member}
+              panel={opened ?? (picking ? panel : null)}
+              canResize={(size) => fits(members, active, size)}
+              onPanel={open}
+              onSize={(size) => update((s) => patchMember(s, { size }))}
+              onRemoveSkill={(skill) => {
+                update((s) => patchMember(s, { skills: s.members[s.active].skills.filter((x) => x !== skill) }));
+                announce(`${skill}を外しました`);
+              }}
+              onRemove={() => {
+                update((s) => removeMember(s, s.active));
+                announce(`${member.monster}をPTから外しました`);
+              }}
+              go={go}
+            />
+          )}
+        </div>
 
-      <Step no="①" title="欲しい特性">
-        <TraitStep dict={dict} draft={draft} setDraft={setDraft} />
-      </Step>
-
-      <Step no="②" title={monster ? '決めたモンスター' : '比べてモンスターを決める'}>
-        {monster ? (
-          <>
-            <Candidate dict={dict} monster={monster} draft={draft} basis="base" sort={null} go={go} />
-            <p className="text-xs text-[var(--muted)]">数字は基礎値です。</p>
-            <button type="button" className="btn btn-outline self-start text-sm" onClick={() => setDraft({ monster: null })}>
-              選び直す
-            </button>
-          </>
-        ) : (
-          <CompareStep
-            key={draft.traits.join('/')}
-            dict={dict}
-            draft={draft}
-            go={go}
-            onChoose={(name) => {
-              setDraft({ monster: name });
-              announce(`${name}に決めました。次はスキルです`);
-              toStep('③');
-            }}
-          />
-        )}
-      </Step>
-
-      <Step no="③" title="欲しい特技からスキルを決める">
-        <p className="text-sm">
-          決めたスキル{' '}
-          <span className="font-bold tabular-nums">
-            {draft.skills.length}/{MAX_SKILLS}
-          </span>
-        </p>
-        {draft.skills.length > 0 && (
-          <ul className="flex flex-wrap gap-x-1.5 gap-y-2">
-            {draft.skills.map((s) => (
-              <li key={s}>
-                <button type="button" className="btn btn-outline min-h-11 gap-1.5 px-3 text-sm" onClick={() => toggleSkill(s)}>
-                  {s}
-                  <span aria-hidden>×</span>
-                  <span className="sr-only">を外す</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {monster?.skill && dict.skills.has(monster.skill) && !draft.skills.includes(monster.skill) && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span>
-              <span className="text-[var(--muted)]">{monster.name}がはじめから持つスキル：</span>
-              <Link href={entryHref('skill', monster.skill)} className="locate-link font-semibold">
-                {monster.skill}
-              </Link>
-            </span>
-            <button
-              type="button"
-              className="btn btn-outline text-sm"
-              disabled={full}
-              onClick={() => toggleSkill(monster.skill!)}
-            >
-              これも使う
-            </button>
+        <section aria-labelledby="build-panel" className={`flex-col gap-3 lg:flex ${picking ? 'flex' : 'hidden'}`}>
+          <div className="flex items-center gap-2">
+            {member && (
+              <button type="button" className="min-h-11 pr-1 text-sm underline underline-offset-3 lg:hidden" onClick={close}>
+                もどる
+              </button>
+            )}
+            <h2 id="build-panel" ref={headRef} tabIndex={-1} className="shrink-0 text-lg font-bold">
+              {title}
+            </h2>
+            {member && panel !== 'monster' && <span className="truncate text-sm text-[var(--muted)]">{member.monster}</span>}
           </div>
-        )}
-        <MoveFinder
-          dict={dict}
-          selected={draft.moves}
-          mode={draft.mode}
-          onChange={(moves, mode) => setDraft({ moves, mode })}
-          picked={draft.skills}
-          onPick={toggleSkill}
-          pickFull={full}
-        />
-      </Step>
-
-      <Step no="④" title="スキルの手に入れ方">
-        {draft.skills.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">③でスキルを決めると、持っているモンスターと作り方が出ます。</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-[var(--border)]">
-            {draft.skills.map((s) => (
-              <li key={s} className="py-3 first:pt-0 last:pb-0">
-                {monster?.skill === s && (
-                  <p className="mb-1 text-sm font-semibold">{monster.name}がはじめから持っています。</p>
-                )}
-                <SkillSourceView source={skillSource(dict, s)} go={go} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Step>
-
-      <Step no="⑤" title="上げたい能力と系統ボーナス">
-        {monster ? (
-          <LineagePlanner
-            key={monster.name}
-            dict={dict}
-            monster={monster}
-            size={draft.size}
-            value={draft.raise}
-            onChange={(raise) => setDraft({ raise })}
-            wantedSkills={draft.skills}
-            go={go}
-          />
-        ) : (
-          <p className="text-sm text-[var(--muted)]">②でモンスターを決めると、親と祖父母の系統を相談できます。</p>
-        )}
-      </Step>
-
-      <div className="flex flex-col items-start gap-2">
-        <button type="button" className="btn btn-primary" disabled={!monster || duplicate || !fits} onClick={addMember}>
-          {monster ? `${monster.name}（${draft.size}）をPTに入れる` : 'PTに入れる（②でモンスターを決めてから）'}
-        </button>
-        {monster && duplicate && <p className="text-sm text-[var(--muted)]">{monster.name}はもうPTにいます。</p>}
-        {monster && !duplicate && !fits && (
-          <p className="text-sm text-[var(--muted)]">
-            枠が足りません（今{used}/{PARTY_SLOTS}枠。L サイズは2枠使います）。
-          </p>
-        )}
+          {panel === 'monster' && (
+            <PickMonster
+              dict={dict}
+              find={find}
+              onFind={(patch) => update((s) => ({ ...s, find: { ...s.find, ...patch } }))}
+              taken={members.filter((_, i) => i !== active).map((m) => m.monster)}
+              canPick={fits(members, active, find.size)}
+              onPick={(name) => {
+                update((s) => putMonster(s, name, s.find.size));
+                announce(`${name}を入れました`);
+                close();
+              }}
+            />
+          )}
+          {panel === 'skill' && member && (
+            <PickSkill
+              dict={dict}
+              find={find}
+              onFind={(patch) => update((s) => ({ ...s, find: { ...s.find, ...patch } }))}
+              picked={member.skills}
+              own={dict.monsters.get(member.monster)?.skill}
+              full={member.skills.length >= MAX_SKILLS}
+              onPick={(skill) => {
+                const on = member.skills.includes(skill);
+                const skills = on ? member.skills.filter((x) => x !== skill) : [...member.skills, skill];
+                update((s) => patchMember(s, { skills }));
+                announce(on ? `${skill}を外しました` : `${skill}に決めました（${skills.length}/${MAX_SKILLS}）`);
+                // スマホは、1つ決めたらシートに戻って埋まったところを見せる
+                if (!on && !window.matchMedia(WIDE).matches) close();
+              }}
+            />
+          )}
+          {panel === 'acc' && member && (
+            <PickAccessory
+              key={member.monster}
+              dict={dict}
+              value={member.acc}
+              onChange={(acc) => update((s) => patchMember(s, { acc }))}
+            />
+          )}
+          {panel === 'raise' && member && (
+            <LineagePlanner
+              key={member.monster}
+              dict={dict}
+              monster={dict.monsters.get(member.monster)!}
+              size={member.size}
+              value={member.raise ?? EMPTY_RAISE}
+              onChange={(raise) => update((s) => patchMember(s, { raise }))}
+              wantedSkills={member.skills}
+            />
+          )}
+        </section>
       </div>
     </div>
   );
 }
 
-/** 決まった PT と、対戦ノートへの保存 */
-function PartyCard({
-  dict,
-  members,
-  go,
-  onRemove,
-  onEdit,
-}: {
-  dict: Dq4Dictionary;
-  members: BuildMember[];
-  go: Go;
-  onRemove: (name: string) => void;
-  onEdit: (m: BuildMember) => void;
-}) {
+/** 編成表の見出し: 使った枠の数と、対戦ノートへの保存 */
+function PartyHead({ members }: { members: BuildMember[] }) {
+  const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const nameId = useId();
   const noteRaw = useSyncExternalStore(subscribeNote, getNoteSnapshot, getNoteServerSnapshot);
-  const saveParty = () => {
+  const save = () => {
     const title = name.trim() || members.map((m) => m.monster).join('・');
     try {
       saveNote(
@@ -307,70 +245,64 @@ function PartyCard({
         }),
       );
     } catch {
-      setMessage('保存できませんでした。ブラウザの空き容量を確かめてください。');
-      announce('保存できませんでした');
+      setMessage('保存できませんでした（ブラウザの空き容量が足りません）');
       return;
     }
-    setMessage(`対戦ノートに構築「${title}」を保存しました。`);
-    announce(`対戦ノートに構築「${title}」を保存しました`);
+    setMessage('保存しました');
+    announce(`「${title}」を対戦ノートに保存しました`);
+    setNaming(false);
     setName('');
   };
   return (
-    <Step no="PT" title={`${slotsOf(members)}/${PARTY_SLOTS}枠`}>
-      {members.length === 0 ? (
-        <p className="text-sm text-[var(--muted)]">まだ決まっていません。①から1体ずつ決めていきます。</p>
-      ) : (
-        <>
-          <ul className="flex flex-col divide-y divide-[var(--border)]">
-            {members.map((m) => (
-              <li key={m.monster} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
-                <MonsterChip monster={dict.monsters.get(m.monster)!} go={go} note={`${m.size}サイズ`} />
-                <span className="min-w-0 flex-1 text-sm">
-                  {m.skills.length > 0 ? m.skills.join('・') : <span className="text-[var(--muted)]">スキル未定</span>}
-                  {m.raise.main && (
-                    <span className="ml-2 text-xs text-[var(--muted)]">
-                      上げる：{STAT_LABEL[m.raise.main]}
-                      {m.raise.sub && `・${STAT_LABEL[m.raise.sub]}`}（{m.raise.nature}）
-                    </span>
-                  )}
-                </span>
-                <span className="flex gap-2">
-                  <button type="button" className="btn btn-outline text-sm" onClick={() => onEdit(m)}>
-                    直す<span className="sr-only">：{m.monster}</span>
-                  </button>
-                  <button type="button" className="btn btn-ghost text-sm" onClick={() => onRemove(m.monster)}>
-                    外す<span className="sr-only">：{m.monster}</span>
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <Link href="/dqm4/speed" className="btn btn-outline self-start text-sm">
-            このPTの行動順を調べる
+    <div className="flex flex-col gap-2">
+      <div className="flex min-h-11 items-center gap-3">
+        <p className="font-bold">
+          対戦PT
+          <span className="ml-2 text-sm font-normal tabular-nums">
+            {slotsOf(members)}/{PARTY_SLOTS}枠
+          </span>
+        </p>
+        {message && <p className="ml-auto truncate text-sm">{message}</p>}
+        {members.length > 0 && !message && (
+          <Link href="/dqm4/sheet" className="ml-auto inline-flex min-h-11 items-center text-sm underline underline-offset-3">
+            構築シート
           </Link>
-          <div className="flex flex-col gap-1">
-            <label htmlFor={nameId} className="text-xs text-[var(--muted)]">
-              構築の名前（空ならモンスターの名前）
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <input
-                id={nameId}
-                autoComplete="off"
-                className="field min-w-0 flex-1 text-base"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <button type="button" className="btn btn-primary" onClick={saveParty}>
-                対戦ノートに保存
-              </button>
-            </div>
-            <p className="text-xs text-[var(--muted)]">
-              対戦ノートに残るのはモンスターとサイズです（スキルはこの画面に残ります）。
-            </p>
-            {message && <p className="text-sm">{message}</p>}
-          </div>
-        </>
+        )}
+        {members.length > 0 && !message && (
+          <button
+            type="button"
+            className="min-h-11 text-sm underline underline-offset-3"
+            aria-expanded={naming}
+            onClick={() => setNaming(!naming)}
+          >
+            対戦ノートに保存
+          </button>
+        )}
+      </div>
+      {naming && (
+        <form
+          className="flex gap-2 pb-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <label htmlFor={nameId} className="sr-only">
+            構築の名前
+          </label>
+          <input
+            id={nameId}
+            autoComplete="off"
+            className="field min-w-0 flex-1 text-base"
+            placeholder="構築の名前（省略できる）"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary shrink-0">
+            保存
+          </button>
+        </form>
       )}
-    </Step>
+    </div>
   );
 }
