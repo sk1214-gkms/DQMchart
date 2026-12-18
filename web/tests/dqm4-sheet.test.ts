@@ -13,7 +13,7 @@ const keiron: BuildMember = {
   size: 'L',
   skills: ['剣聖', '攻撃力アップ4', '攻撃力アップ3'],
   raise: { main: 'attack', sub: 'hp', nature: 'らくてんか' },
-  acc: { kind: 'crown', stats: ['attack'], traits: ['消費MPせつやく', '休みガード小'] },
+  acc: { kind: 'crown', stats: ['attack'], traits: ['消費MPせつやく', '休みガード小'], level: 2 },
   role: '最後に殴る',
 };
 
@@ -77,6 +77,10 @@ describe('シートの読み込み', () => {
     expect(read({ acc: { kind: 'crown', stats: ['hp', 'mp', 'speed'], traits: [] } }).members[0].acc).toBeUndefined();
     expect(read({ acc: { kind: 'sword', stats: ['hp'], traits: [] } }).members[0].acc).toBeUndefined();
     expect(read({ acc: { kind: 'ring', stats: ['hp'], traits: ['心眼', 'くじけぬ心', 'くじけぬ心'] } }).members[0].acc?.traits).toEqual(['くじけぬ心']);
+    // 強化の回数が無い前の形式は、特性の数だけ強化した扱い。特性より少ない回数は特性の数まで上げる
+    expect(read({ acc: { kind: 'crown', stats: ['hp'], traits: ['くじけぬ心'] } }).members[0].acc?.level).toBe(1);
+    expect(read({ acc: { kind: 'crown', stats: ['hp'], traits: ['くじけぬ心'], level: 0 } }).members[0].acc?.level).toBe(1);
+    expect(read({ acc: { kind: 'ring', stats: ['hp'], traits: [], level: 9 } }).members[0].acc?.level).toBe(2);
     expect(read({}, { title: 'あ'.repeat(200), rivals: [{ name: 1, speed: -5 }], plans: 'x' }).sheet).toEqual({ title: 'あ'.repeat(60), aim: '', rivals: [{ name: '', speed: 0 }], plans: [] });
     expect(read({}).sheet).toBeUndefined();
   });

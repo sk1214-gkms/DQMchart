@@ -2,6 +2,9 @@
 //
 // DQM4 の倍率の幅は確かめられていない（2026-12-16 時点で、実測した資料が見つからなかった）。
 // 幅は画面で変えられるようにし、実戦で見た行動順から、ありえない幅を絞り込めるようにする。
+//
+// 先に動く確率は「最大の倍率 ÷ 最小の倍率」だけで決まる。実測の先行率（tests/dqm4-turn-order.test.ts の表）は
+// この比が 1.25 のときによく合い、0.75〜1.25倍（比 1.67）では先行率が10ポイント以上低く出る。だから比 1.25 の幅を初期値にする。
 
 export interface SpeedRange {
   min: number;
@@ -10,7 +13,8 @@ export interface SpeedRange {
 
 /** 言われている倍率の説。先頭を画面の初期値にする（どれも未確認） */
 export const RANGE_PRESETS: { id: string; label: string; note: string; range: SpeedRange }[] = [
-  { id: 'narrow', label: '0.75〜1.25倍', note: '有力とみている説', range: { min: 0.75, max: 1.25 } },
+  { id: 'measured', label: '1〜1.25倍', note: '実測の先行率に合う説', range: { min: 1, max: 1.25 } },
+  { id: 'narrow', label: '0.75〜1.25倍', note: '前の初期値', range: { min: 0.75, max: 1.25 } },
   { id: 'wide', label: '0.75〜1.5倍', note: '広めの説', range: { min: 0.75, max: 1.5 } },
 ];
 

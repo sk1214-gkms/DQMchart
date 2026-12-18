@@ -33,16 +33,26 @@ const ACCESSORY_AMOUNT: Record<AccessoryKind, Record<1 | 2 | 6, [number, number,
 /** アクセサリーの名前に使う能力の呼び名（命＝HP、力＝攻撃 など） */
 export const ACCESSORY_STAT = ['命', '不思議', '力', '守り', '素早さ', '賢さ'];
 
-/** 強化の回数は、付けた特性の数と同じ */
+/** 強化の回数（0〜2）。前の保存形式には level が無く、付けた特性の数を強化の回数としていた */
+export function accessoryLevel(acc: BuildAccessory): 0 | 1 | 2 {
+  return Math.min(2, Math.max(acc.level ?? 0, acc.traits.length)) as 0 | 1 | 2;
+}
+
+/** 特性を付けられるのは、かんむりだけ（コナモノのステータス計算の仕様。ゆびわ・首かざりは強化しても特性は付かない） */
+export function accessoryTakesTraits(kind: AccessoryKind): boolean {
+  return kind === 'crown';
+}
+
+/** 上がる量は、種類・上がる能力の数・強化の回数で決まる。サイズや行動回数の倍率はかけずに足す */
 export function accessoryBonus(acc: BuildAccessory | undefined): number[] {
   if (!acc) return [0, 0, 0, 0, 0, 0];
-  const n = ACCESSORY_AMOUNT[acc.kind][acc.stats.length as 1 | 2 | 6][acc.traits.length as 0 | 1 | 2];
+  const n = ACCESSORY_AMOUNT[acc.kind][acc.stats.length as 1 | 2 | 6][accessoryLevel(acc)];
   return STAT_KEYS.map((k) => (acc.stats.includes(k) ? n : 0));
 }
 
 export function accessoryName(acc: BuildAccessory): string {
   const stats = acc.stats.length === 6 ? '万能' : STAT_KEYS.flatMap((k, i) => (acc.stats.includes(k) ? [ACCESSORY_STAT[i]] : [])).join('と');
-  return `${stats}の${ACCESSORY_KINDS[acc.kind]}${'＋'.repeat(acc.traits.length)}`;
+  return `${stats}の${ACCESSORY_KINDS[acc.kind]}${'＋'.repeat(accessoryLevel(acc))}`;
 }
 
 /** 仕上がりの能力（上限＋スキル＋アクセサリー） */

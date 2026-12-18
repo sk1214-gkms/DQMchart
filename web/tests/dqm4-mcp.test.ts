@@ -76,10 +76,36 @@ describe('MCP の窓口', () => {
 
   it('能力・耐性・行動順を、アプリと同じ値で返す', async () => {
     const r = await call('evaluate_party', { members: [keiron, wata], rivals: [{ name: 'ドレアム', speed: 776 }] });
-    for (const part of ['攻撃1152', '休み110', '速い順: わたぼう 1015 ＞ ケイローン 364', 'わたぼうが相手「ドレアム」(776)より先: 88.9%']) expect(r.text).toContain(part);
+    for (const part of ['攻撃1152', '休み110', '速い順: わたぼう 1015 ＞ ケイローン 364', 'わたぼうが相手「ドレアム」(776)より先: 100.0%']) expect(r.text).toContain(part);
+  });
+
+  it('アクセサリーの強化は特性の数と別に決められ、上がる量はコナモノのステータス計算と同じ', async () => {
+    const speedOf = async (accessory: object) => {
+      const r = await call('evaluate_party', { members: [{ ...wata, accessory }] });
+      return Number(/素早さ(\d+)/.exec(r.text)![1]);
+    };
+    const bare = Number(/素早さ(\d+)/.exec((await call('evaluate_party', { members: [wata] })).text)![1]);
+    // 素早さ1つ: ゆびわ 10・25・40、かんむり 50・75・100。2つ: ゆびわ 5・15・25。万能のゆびわ: 5・10・15
+    expect(await speedOf({ kind: 'ring', stats: ['speed'] })).toBe(bare + 10);
+    expect(await speedOf({ kind: 'ring', stats: ['speed'], level: 2 })).toBe(bare + 40);
+    expect(await speedOf({ kind: 'ring', stats: ['hp', 'speed'], level: 1 })).toBe(bare + 15);
+    expect(await speedOf({ kind: 'ring', stats: ['hp', 'mp', 'attack', 'defense', 'speed', 'wisdom'], level: 2 })).toBe(bare + 15);
+    expect(await speedOf({ kind: 'crown', stats: ['speed'], level: 2 })).toBe(bare + 100);
+    expect(await speedOf({ kind: 'crown', stats: ['speed'], traits: ['休みガード小'] })).toBe(bare + 75);
+    const r = await call('evaluate_party', { members: [{ ...wata, accessory: { kind: 'neck', stats: ['speed'], level: 2 } }] });
+    expect(r.text).toContain('アクセサリー: 素早さの首かざり＋＋（特性なし）');
+  });
+
+  it('魔犬レオパルドの素早さ特化は、実測どおりかんむり2段階で1280になる', async () => {
+    const leopard = { monster: '魔犬レオパルド', size: 'S', raise_main: 'speed', nature: 'ちょとつもうしん', skills: ['天舞', 'すばやさアップ4', 'すばやさアップ3'] };
+    const speed = async (accessory: object) => Number(/素早さ(\d+)/.exec((await call('evaluate_party', { members: [{ ...leopard, accessory }] })).text)![1]);
+    expect(await speed({ kind: 'crown', stats: ['speed'], level: 2 })).toBe(1280);
+    expect(await speed({ kind: 'ring', stats: ['speed'] })).toBe(1190);
   });
 
   it('枠あふれ・重なり・付けられない特性は、理由を返す', async () => {
+    expect((await call('evaluate_party', { members: [{ ...wata, accessory: { kind: 'ring', stats: ['speed'], traits: ['休みガード小'] } }] })).text).toContain('かんむりだけ');
+    expect((await call('evaluate_party', { members: [{ ...wata, accessory: { kind: 'crown', stats: ['speed'], level: 1, traits: ['休みガード小', '消費MPせつやく'] } }] })).text).toContain('強化の回数');
     expect((await call('evaluate_party', { members: [keiron, { monster: 'ダークドレアム', size: 'L' }, wata] })).text).toContain('枠が足りません');
     expect((await call('evaluate_party', { members: [wata, wata] })).text).toContain('同じモンスターは1体まで');
     expect((await call('evaluate_party', { members: [{ ...wata, accessory: { kind: 'crown', stats: ['hp'], traits: ['心眼'] } }] })).text).toContain('アクセサリーに付けられません');

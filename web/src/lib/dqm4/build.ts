@@ -38,7 +38,10 @@ export const EMPTY_RAISE: BuildRaise = { main: null, sub: null, nature: 'まじ�
 export interface BuildAccessory {
   kind: 'ring' | 'neck' | 'crown';
   stats: (typeof STAT_KEYS)[number][];
+  /** 付けた特性（かんむりだけ。強化の回数まで） */
   traits: string[];
+  /** 強化の回数（0〜2）。無ければ特性の数（前の保存形式） */
+  level?: number;
 }
 
 export interface BuildMember {
@@ -217,7 +220,11 @@ function accOf(v: unknown, dict: Dq4Dictionary): BuildAccessory | undefined {
   const kind = (['ring', 'neck', 'crown'] as const).find((k) => k === a.kind);
   const stats = STAT_KEYS.filter((k) => strings(a.stats).includes(k));
   if (!kind || ![1, 2, 6].includes(stats.length)) return undefined;
-  return { kind, stats, traits: [...new Set(strings(a.traits))].filter((t) => dict.traits.get(t)?.acc).slice(0, 2) };
+  const traits = [...new Set(strings(a.traits))].filter((t) => dict.traits.get(t)?.acc).slice(0, 2);
+  const raw = Number(a.level);
+  // 前の保存形式（level なし）は、特性の数だけ強化した扱い。特性の数より少ない強化はありえないので上げる
+  const level = Math.max(traits.length, Number.isInteger(raw) ? Math.min(2, Math.max(0, raw)) : traits.length);
+  return { kind, stats, traits, level };
 }
 
 function sheetOf(v: unknown): BuildSheet | undefined {

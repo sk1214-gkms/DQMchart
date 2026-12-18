@@ -9,7 +9,7 @@ import { RULES } from './consult';
 import { FAMILY_LABEL, FAMILY_ORDER, KIND_LABEL, RANK_ORDER, search, skillsByMoves, traitWhen, unpackResist } from './dictionary';
 import type { Dq4Dictionary } from './dictionary';
 import { NATURES, PLUS_MAX, lineagePlans } from './lineage';
-import { accessoryName, memberResist, memberStats, skillBonus } from './member';
+import { accessoryName, accessoryTakesTraits, memberResist, memberStats, skillBonus } from './member';
 import { encodeShare } from './share';
 import { PIORA_RATE, RANGE_PRESETS, firstChance } from './turn-order';
 import { RESIST_KEYS } from './types';
@@ -29,7 +29,8 @@ const raiseShape = {
     .object({
       kind: z.enum(['ring', 'neck', 'crown']).describe('ゆびわ・首かざり・かんむり'),
       stats: z.array(STAT).min(1).max(6).describe('上がる能力。1つ・2つ・6つ（全部）のどれか'),
-      traits: z.array(name).max(2).default([]).describe('付ける特性（2つまで。付けた数だけ強化した扱い）'),
+      level: z.number().int().min(0).max(2).nullish().describe('強化の回数（0〜2）。省くと付けた特性の数'),
+      traits: z.array(name).max(2).default([]).describe('付ける特性（かんむりだけ。強化の回数まで）'),
     })
     .nullish(),
 };
@@ -55,6 +56,8 @@ function toMember(dict: Dq4Dictionary, monster: string, size: 'S' | 'L', r: Rais
   if (acc) {
     const n = new Set(acc.stats).size;
     if (![1, 2, 6].includes(n)) throw new NameError('アクセサリーの stats は、1つ・2つ・6つのどれかにしてください。');
+    if (acc.traits.length > 0 && !accessoryTakesTraits(acc.kind)) throw new NameError('特性を付けられるのは、かんむりだけです。ゆびわ・首かざりは traits を空にして、強化は level で指定してください。');
+    if (acc.level != null && acc.traits.length > acc.level) throw new NameError(`特性は強化の回数（level ${acc.level}）までしか付けられません。`);
     for (const t of acc.traits) if (!must(dict.traits, 'trait', t, dict).acc) throw new NameError(`特性「${t}」はアクセサリーに付けられません。`);
   }
   return {
@@ -62,7 +65,7 @@ function toMember(dict: Dq4Dictionary, monster: string, size: 'S' | 'L', r: Rais
     size,
     skills: [...new Set(r.skills)],
     raise: { main: r.raise_main ?? null, sub: r.raise_sub && r.raise_sub !== r.raise_main ? r.raise_sub : null, nature: r.nature },
-    ...(acc ? { acc: { kind: acc.kind, stats: STAT_KEYS.filter((k) => acc.stats.includes(k)), traits: [...new Set(acc.traits)] } } : {}),
+    ...(acc ? { acc: { kind: acc.kind, stats: STAT_KEYS.filter((k) => acc.stats.includes(k)), traits: [...new Set(acc.traits)], level: acc.level ?? new Set(acc.traits).size } } : {}),
     ...(role ? { role } : {}),
   };
 }
@@ -251,7 +254,9 @@ ${RULES}`,
         `性格 ${a.nature}`,
         a.raise_main ? `系統 ${STAT_LABEL[a.raise_main]}${a.raise_sub ? `→${STAT_LABEL[a.raise_sub]}` : ''}` : '系統ボーナスなし',
         a.skills.length > 0 ? `スキル ${a.skills.join('・')}` : 'スキルなし',
-        a.accessory ? 'アクセサリーあり' : 'アクセサリーなし',
+        a.accessory
+          ? `アクセサリー ${accessoryName({ kind: a.accessory.kind, stats: STAT_KEYS.filter((k) => a.accessory!.stats.includes(k)), traits: a.accessory.traits, level: a.accessory.level ?? a.accessory.traits.length })}`
+          : 'アクセサリーなし',
       ].join(' / ');
       const head = `使った条件: ${used}\n育て方: ${raised}`;
       if (rows.length === 0) return `${head}\n条件に合うモンスターはいません。条件をゆるめてください。`;
