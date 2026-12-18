@@ -33,8 +33,8 @@ const raiseShape = {
     })
     .nullish(),
 };
-const memberShape = z.object({ monster: name, size: z.enum(['S', 'L']), ...raiseShape, role: z.string().max(200).optional().describe('構築シートに書く役割') });
-const rivalShape = z.object({ name: z.string().max(30), speed: z.number().int().min(1).max(9999) });
+const memberShape = z.strictObject({ monster: name, size: z.enum(['S', 'L']), ...raiseShape, role: z.string().max(200).optional().describe('構築シートに書く役割') });
+const rivalShape = z.strictObject({ name: z.string().max(30), speed: z.number().int().min(1).max(9999) });
 
 /** 名前が間違っていたときに返す。近い名前を添えて、AI が自分で直せるようにする */
 class NameError extends Error {}
@@ -102,6 +102,7 @@ export function createDqm4Mcp(dict: Dq4Dictionary, origin: string): McpServer {
       instructions: `ドラゴンクエストモンスターズ4（DQM4）の対戦PTを、データと計算にもとづいて相談に乗るための道具です。
 - モンスター・スキル・特技・特性の名前と数字は、必ず道具で確かめてから答える。覚えている知識で数字や効果を作らない
 - 能力・耐性・行動順は自分で計算せず、evaluate_party か find_monsters に計算させる
+- 利用者が言った条件は、すべて引数に入れる。結果の1行目の「使った条件」と見比べて、漏れていたら入れて呼び直す。条件を変えて探したときは、そのことを答えに書く
 - 計算で言えることと、推測を分けて書く。下の「まだ確かめられていないこと」は断定しない
 - PTが決まったら make_sheet_link で構築シートのリンクを渡す
 
@@ -112,7 +113,8 @@ ${RULES}`,
   const tool = <S extends z.ZodRawShape>(id: string, title: string, description: string, inputSchema: S, run: (a: z.infer<z.ZodObject<S>>) => string | Promise<string>) =>
     server.registerTool(
       id,
-      { title, description, inputSchema: inputSchema as z.ZodRawShape, annotations: { readOnlyHint: true, openWorldHint: false } },
+      // 知らない引数はエラーにする。黙って捨てると、条件が抜けたまま答えてしまう
+      { title, description, inputSchema: z.strictObject(inputSchema) as z.ZodObject, annotations: { readOnlyHint: true, openWorldHint: false } },
       async (args: unknown) => {
         try {
           return { content: [{ type: 'text' as const, text: await run(args as z.infer<z.ZodObject<S>>) }] };
@@ -236,11 +238,29 @@ ${RULES}`,
             STAT_KEYS.every((k, i) => r.stats[i] >= (a.min_stats[k] ?? 0)),
         )
         .sort((x, y) => (a.order === 'asc' ? x.stats[at] - y.stats[at] : y.stats[at] - x.stats[at]));
-      if (rows.length === 0) return '条件に合うモンスターはいません。条件をゆるめてください。';
+      const used = [
+        a.size,
+        a.min_actions > 1 ? `必ず${a.min_actions}回以上行動` : '行動回数の指定なし',
+        ...a.traits.map((t) => `特性 ${t}`),
+        Object.keys(a.min_resist).length > 0 ? Object.entries(a.min_resist).map(([k, v]) => `${k}耐性${v}以上`).join('・') : '耐性の指定なし',
+        ...STAT_KEYS.filter((k) => a.min_stats[k] !== undefined).map((k) => `${STAT_LABEL[k]}${a.min_stats[k]}以上`),
+        ...(a.family ? [FAMILY_LABEL[a.family as keyof typeof FAMILY_LABEL]] : []),
+        ...(a.rank ? [`${a.rank}ランク`] : []),
+      ].join(' / ');
+      const raised = [
+        `性格 ${a.nature}`,
+        a.raise_main ? `系統 ${STAT_LABEL[a.raise_main]}${a.raise_sub ? `→${STAT_LABEL[a.raise_sub]}` : ''}` : '系統ボーナスなし',
+        a.skills.length > 0 ? `スキル ${a.skills.join('・')}` : 'スキルなし',
+        a.accessory ? 'アクセサリーあり' : 'アクセサリーなし',
+      ].join(' / ');
+      const head = `使った条件: ${used}\n育て方: ${raised}`;
+      if (rows.length === 0) return `${head}\n条件に合うモンスターはいません。条件をゆるめてください。`;
+      const shown = [...new Set([...['混乱', '眠り', 'マヒ', '休み', '即死'], ...Object.keys(a.min_resist)])];
       return [
+        head,
         `${rows.length}体（${STAT_LABEL[a.sort]}の${a.order === 'asc' ? '低い' : '高い'}順に${Math.min(a.limit, rows.length)}体）。能力は同じ育て方をしたときの仕上がり`,
         ...rows.slice(0, a.limit).map(({ m, stats, resist }) => {
-          const status = ['混乱', '眠り', 'マヒ', '休み', '即死'].map((k) => `${k}${resist.find((x) => x.key === k)?.value ?? 0}`).join(' ');
+          const status = shown.map((k) => `${k}${resist.find((x) => x.key === k)?.value ?? 0}`).join(' ');
           const traits = (m.traits ?? []).filter((t) => a.size === 'L' || !t.l).map((t) => t.name).join('/');
           return `${m.name}（${m.rank}・${FAMILY_LABEL[m.fam]}・${actionsOf(m, a.size)}）${statsText(stats)} | ${status} | ${traits}`;
         }),
@@ -289,7 +309,7 @@ ${RULES}`,
       ...partyShape,
       title: z.string().max(60).default('').describe('構築の名前'),
       aim: z.string().max(300).default('').describe('狙い'),
-      plans: z.array(z.object({ foe: z.string().max(40), plan: z.string().max(400) })).max(12).default([]).describe('相手別の動き'),
+      plans: z.array(z.strictObject({ foe: z.string().max(40), plan: z.string().max(400) })).max(12).default([]).describe('相手別の動き'),
     },
     async ({ members, rivals, title, aim, plans }) => {
       const sheet: BuildSheet = { title, aim, rivals, plans };

@@ -53,8 +53,25 @@ describe('MCP の窓口', () => {
 
   it('条件で絞り、同じ育て方の能力で並べる', async () => {
     const r = await call('find_monsters', { size: 'L', traits: ['全体攻撃'], min_actions: 2, min_resist: { 休み: 100 }, raise_main: 'attack', nature: 'ちょとつもうしん', skills: ['攻撃力アップ4'], sort: 'attack', limit: 3 });
-    expect(r.text.split('\n')[1]).toMatch(/^ケイローン（X・物質系・2～3回行動）/);
+    expect(r.text.split('\n')[3]).toMatch(/^ケイローン（X・物質系・2～3回行動）/);
     expect((await call('find_monsters', { size: 'S', min_resist: { 休み: 150 } })).text).toContain('条件に合うモンスターはいません');
+  });
+
+  it('使った条件を先頭に書き、抜けた条件が見て分かる', async () => {
+    const base = { size: 'L', min_actions: 2, raise_main: 'attack', raise_sub: 'speed', skills: ['攻撃力アップ4', 'すばやさアップ4'], limit: 1 };
+    const all = (await call('find_monsters', { ...base, min_resist: { 休み: 100 } })).text.split('\n');
+    expect(all[0]).toBe('使った条件: L / 必ず2回以上行動 / 休み耐性100以上');
+    expect(all[1]).toBe('育て方: 性格 まじめ / 系統 攻撃→素早さ / スキル 攻撃力アップ4・すばやさアップ4 / アクセサリーなし');
+    expect(all[3]).toMatch(/^竜神王/);
+    const loose = (await call('find_monsters', base)).text.split('\n');
+    expect(loose[0]).toContain('耐性の指定なし');
+    expect(loose[3]).toMatch(/^大魔王ウルノーガ/);
+  });
+
+  it('知らない引数は、黙って捨てずにエラーにする', async () => {
+    const r = await call('find_monsters', { size: 'L', resist: { 休み: 100 } });
+    expect(r.error).toBe(true);
+    expect(r.text).toContain('resist');
   });
 
   it('能力・耐性・行動順を、アプリと同じ値で返す', async () => {
