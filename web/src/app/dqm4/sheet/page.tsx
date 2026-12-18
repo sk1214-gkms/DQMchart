@@ -2,6 +2,7 @@
 // 構築シート: 組んだ PT を1枚の紙面にまとめ、画像か共有リンクで渡す。
 // - 中身は PT（/dqm4/build）からそのまま作る。ここで書くのは、題名・狙い・役割・相手・相手別の動きだけ
 // - 共有リンク（#s=…）で開いたときは、その人の PT を見せる。自分の PT は、入れ替えると決めるまで変えない
+// - シートはいくつでもブラウザに保存でき、一覧から共有リンクと同じ形で開き直せる
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -11,11 +12,14 @@ import { EMPTY_SHEET } from '@/lib/dqm4/build';
 import type { BuildSheet, BuildState } from '@/lib/dqm4/build';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
 import { consultText } from '@/lib/dqm4/consult';
+import { SAVED_SHEETS_MAX, addSaved, removeSaved, restoreSaved } from '@/lib/dqm4/saved-sheets';
+import type { SavedSheet } from '@/lib/dqm4/saved-sheets';
 import { decodeShare, encodeShare } from '@/lib/dqm4/share';
 import { useBuild } from '../build/use-build';
 import { WithDictionary } from '../with-dictionary';
 import { saveImage } from './save-image';
 import { SheetView, sheetTitle } from './sheet-view';
+import { useSavedSheets } from './use-saved';
 
 const HREF = '/dqm4/sheet';
 
@@ -44,9 +48,27 @@ function useShared(dict: Dq4Dictionary): BuildState | null | undefined | 'bad' {
   return shared;
 }
 
+/** 見ている PT と文章を、共有リンクの # のうしろの形にしたもの。作り終わるまでは null */
+function useShareCode(state: BuildState | null): string | null {
+  const [made, setMade] = useState<{ from: BuildState; code: string } | null>(null);
+  useEffect(() => {
+    if (!state || state.members.length === 0) return;
+    let alive = true;
+    void encodeShare({ members: state.members, sheet: state.sheet ?? EMPTY_SHEET }).then((code) => {
+      if (alive) setMade({ from: state, code });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [state]);
+  return made && made.from === state ? made.code : null;
+}
+
 function Sheet({ dict }: { dict: Dq4Dictionary }) {
   const [own, update] = useBuild(dict);
   const shared = useShared(dict);
+  const [saved, updateSaved] = useSavedSheets();
+  const code = useShareCode(shared === undefined || shared === 'bad' ? null : (shared ?? own));
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -56,9 +78,28 @@ function Sheet({ dict }: { dict: Dq4Dictionary }) {
   const other = shared !== null && shared !== 'bad' ? shared : null;
   const { members } = other ?? own;
   const sheet = (other ?? own).sheet ?? EMPTY_SHEET;
+  const savedOne = code ? saved.find((s) => s.code === code) : undefined;
   const tell = (m: string) => {
     setMessage(m);
     announce(m);
+  };
+  const savedList = (open: boolean) => <SavedList saved={saved} current={code} update={updateSaved} open={open} />;
+
+  const onSave = () => {
+    if (!code) return;
+    const entry: SavedSheet = { code, title: sheetTitle(sheet, members), monsters: members.map((m) => m.monster), savedAt: new Date().toISOString() };
+    let full = false;
+    try {
+      updateSaved((list) => {
+        const next = addSaved(list, entry);
+        full = next === null;
+        return next ?? list;
+      });
+    } catch {
+      tell('保存できませんでした（ブラウザの空き容量が足りないか、保存できない設定です）');
+      return;
+    }
+    tell(full ? `保存できるのは${SAVED_SHEETS_MAX}件までです。「保存したシート」から、いらないものを消してください` : `「${entry.title}」をこのブラウザに保存しました`);
   };
 
   const onImage = async () => {
@@ -92,20 +133,24 @@ function Sheet({ dict }: { dict: Dq4Dictionary }) {
     return (
       <div className="flex flex-col gap-4">
         <PageHead title="構築シート" back={{ href: '/dqm4/build', label: 'PT' }} />
-        <p>{shared === 'bad' ? 'この共有リンクは読めませんでした。途中で切れていないか確かめてください。' : 'PT が空です。'}</p>
+        <p>{shared === 'bad' ? 'この共有リンクは読めませんでした。途中で切れていないか確かめてください。' : saved.length > 0 ? 'PT が空です。保存したシートを開くか、PT を組んでください。' : 'PT が空です。'}</p>
         <Link href="/dqm4/build" className="btn btn-primary self-start">
           PTを組む
         </Link>
+        {savedList(true)}
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHead title={other ? '共有された構築シート' : '構築シート'} back={{ href: '/dqm4/build', label: 'PT' }}>
+      <PageHead title={other ? (savedOne ? '保存した構築シート' : '共有された構築シート') : '構築シート'} back={{ href: '/dqm4/build', label: 'PT' }}>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary text-sm" disabled={busy} onClick={onImage}>
             画像を保存
+          </button>
+          <button type="button" className="btn btn-outline text-sm" disabled={!code || savedOne !== undefined} onClick={onSave}>
+            {savedOne ? '保存済み' : 'シートを保存'}
           </button>
           {other ? (
             <button type="button" className="btn btn-outline text-sm" onClick={() => (own.members.length > 0 ? setAsking(true) : onTake())}>
@@ -130,6 +175,7 @@ function Sheet({ dict }: { dict: Dq4Dictionary }) {
           </button>
         </div>
       )}
+      {savedList(false)}
       <div ref={paperRef}>
         <SheetView dict={dict} members={members} sheet={sheet} />
       </div>
@@ -151,6 +197,90 @@ function Sheet({ dict }: { dict: Dq4Dictionary }) {
         />
       )}
     </div>
+  );
+}
+
+const day = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
+};
+
+/** このブラウザに保存した構築シート。押すと共有リンクと同じ形で開く（自分の PT は変えない） */
+function SavedList({
+  saved,
+  current,
+  update,
+  open,
+}: {
+  saved: SavedSheet[];
+  current: string | null;
+  update: (change: (list: SavedSheet[]) => SavedSheet[]) => void;
+  open: boolean;
+}) {
+  const [removed, setRemoved] = useState<{ entry: SavedSheet; index: number } | null>(null);
+  const [message, setMessage] = useState('');
+  if (saved.length === 0 && !removed) return null;
+  const tell = (m: string) => {
+    setMessage(m);
+    announce(m);
+  };
+  const remove = (entry: SavedSheet) => {
+    try {
+      update((list) => removeSaved(list, entry.code));
+    } catch {
+      tell('消せませんでした');
+      return;
+    }
+    setRemoved({ entry, index: saved.indexOf(entry) });
+    tell(`「${entry.title}」を消しました`);
+  };
+  const undo = () => {
+    if (!removed) return;
+    try {
+      update((list) => restoreSaved(list, removed.entry, removed.index));
+    } catch {
+      tell('元に戻せませんでした（ブラウザの空き容量が足りません）');
+      return;
+    }
+    setRemoved(null);
+    tell(`「${removed.entry.title}」を元に戻しました`);
+  };
+  return (
+    <details className="panel py-1" open={open}>
+      <summary className="flex min-h-11 items-center font-bold">保存したシート（{saved.length}件）</summary>
+      <div className="flex flex-col gap-2 pb-2">
+        <p className="text-sm">このブラウザだけに残ります。別の端末で見るときは、そちらでもリンクを開いて保存してください。</p>
+        {saved.length > 0 && (
+          <ul className="flex flex-col">
+            {saved.map((s) => (
+              <li key={s.code} className="flex items-center gap-2 border-b border-[var(--border)] last:border-b-0">
+                {/* 同じ画面の # だけを変えて開く。Link だと hashchange が届かないので a を使う */}
+                <a href={`${HREF}#s=${s.code}`} aria-current={s.code === current ? 'true' : undefined} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1.5">
+                  <span className="font-bold underline underline-offset-3">{s.title}</span>
+                  <span className="text-sm">
+                    {s.monsters.join('・')}　{day(s.savedAt)}
+                    {s.code === current && '　表示中'}
+                  </span>
+                </a>
+                <button type="button" aria-label={`「${s.title}」を消す`} className="grid h-11 w-9 shrink-0 place-items-center text-lg" onClick={() => remove(s)}>
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {message && (
+          <p className="flex flex-wrap items-center gap-3 text-sm">
+            {message}
+            {removed && (
+              <button type="button" className="btn btn-outline text-sm" onClick={undo}>
+                元に戻す
+              </button>
+            )}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }
 

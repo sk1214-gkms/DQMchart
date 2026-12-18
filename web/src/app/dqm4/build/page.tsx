@@ -22,6 +22,7 @@ import type { BuildMember } from '@/lib/dqm4/build';
 import { traitHoldersBySize } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
 import { LineagePlanner } from '../lineage-planner';
+import { useSavedSheets } from '../sheet/use-saved';
 import { entryHref } from '../views';
 import type { Go } from '../views';
 import { DictionaryLoading, WithDictionary } from '../with-dictionary';
@@ -233,6 +234,7 @@ function PartyHead({ members }: { members: BuildMember[] }) {
   const [message, setMessage] = useState('');
   const nameId = useId();
   const noteRaw = useSyncExternalStore(subscribeNote, getNoteSnapshot, getNoteServerSnapshot);
+  const [saved] = useSavedSheets();
   const save = () => {
     const title = name.trim() || members.map((m) => m.monster).join('・');
     try {
@@ -263,9 +265,9 @@ function PartyHead({ members }: { members: BuildMember[] }) {
           </span>
         </p>
         {message && <p className="ml-auto truncate text-sm">{message}</p>}
-        {members.length > 0 && !message && (
+        {(members.length > 0 || saved.length > 0) && !message && (
           <Link href="/dqm4/sheet" className="ml-auto inline-flex min-h-11 items-center text-sm underline underline-offset-3">
-            構築シート
+            {members.length > 0 ? '構築シート' : `保存したシート（${saved.length}件）`}
           </Link>
         )}
         {members.length > 0 && !message && (
