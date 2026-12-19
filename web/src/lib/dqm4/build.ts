@@ -1,5 +1,6 @@
 // 対戦PT（/dqm4/build）の計算と保存。
 // 画面はゲームの「パーティ編成」と同じ考え方: 4枠の PT を直接編集し、空いている枠を押して選ぶ。
+import { FAMILY_LABEL } from './dictionary';
 import type { Dq4Dictionary } from './dictionary';
 import type { Dq4Monster, Dq4MonsterTrait, Dq4SkillWay } from './types';
 
@@ -30,6 +31,17 @@ export interface BuildRaise {
   main: (typeof STAT_KEYS)[number] | null;
   sub: (typeof STAT_KEYS)[number] | null;
   nature: string;
+  /** 実際の系図（指定したときだけ）。あると、main・sub からの提案ではなく、これで系統ボーナスを数える */
+  lineage?: BuildLineage;
+}
+
+/**
+ * 実際に使った親・祖父母。1枠ずつ、モンスターの名前か系統 ID（slime など）。空き（スカウトした親の祖父母など）は ''。
+ * grands は 親1の親2体・親2の親2体 の順
+ */
+export interface BuildLineage {
+  parents: [string, string];
+  grands: [string, string, string, string];
 }
 
 export const EMPTY_RAISE: BuildRaise = { main: null, sub: null, nature: 'まじめ' };
@@ -197,16 +209,29 @@ export function removeMember(state: BuildState, index: number): BuildState {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const record = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 const sizeOf = (v: unknown): BuildSize => (v === 'L' ? 'L' : 'S');
-const raiseOf = (v: unknown): BuildRaise => {
+const raiseOf = (v: unknown, dict: Dq4Dictionary): BuildRaise => {
   const r = record(v);
   const stat = (x: unknown) => STAT_KEYS.find((k) => k === x) ?? null;
   const main = stat(r.main);
+  const lineage = lineageOf(r.lineage, dict);
   return {
     main,
     sub: main && stat(r.sub) !== main ? stat(r.sub) : null,
     nature: typeof r.nature === 'string' ? r.nature : 'まじめ',
+    ...(lineage ? { lineage } : {}),
   };
 };
+
+/** 系図の1枠は、データにあるモンスターの名前か系統 ID だけ残す。全部空なら系図なし */
+function lineageOf(v: unknown, dict: Dq4Dictionary): BuildLineage | undefined {
+  if (!v) return undefined;
+  const l = record(v);
+  const slot = (x: unknown) => (typeof x === 'string' && (dict.monsters.has(x) || x in FAMILY_LABEL) ? x : '');
+  const list = (x: unknown, n: number) => Array.from({ length: n }, (_, i) => slot(Array.isArray(x) ? x[i] : undefined));
+  const parents = list(l.parents, 2) as BuildLineage['parents'];
+  const grands = list(l.grands, 4) as BuildLineage['grands'];
+  return [...parents, ...grands].some(Boolean) ? { parents, grands } : undefined;
+}
 
 /**
  * 保存した内容を読む。壊れていたり、データから消えた名前が入っていたりしても、読める分だけ使う。
@@ -256,7 +281,7 @@ export function parseBuild(json: string | null, dict: Dq4Dictionary): BuildState
       monster,
       size: sizeOf(m.size),
       skills: [...new Set(strings(m.skills))].filter((s) => dict.skills.has(s)).slice(0, MAX_SKILLS),
-      raise: raiseOf(m.raise),
+      raise: raiseOf(m.raise, dict),
     };
     const acc = accOf(m.acc, dict);
     if (acc) next.acc = acc;

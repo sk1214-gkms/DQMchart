@@ -121,6 +121,42 @@ describe('MCP の窓口', () => {
     expect(back?.sheet?.title).toBe('起きて殴る');
   });
 
+  it('系統の提案は、両親と祖父母の4枠ごとに、作れる組み方で出す', async () => {
+    const r = (await call('evaluate_party', { members: [{ monster: 'しんりゅう', size: 'S', raise_main: 'hp' }] })).text;
+    // 親のスライム系は「スライム系 × 何か」で作る。祖父母の空きは、本人側と相手側に1つずつ
+    expect(r).toContain('両親: しんりゅう（ドラゴン系） × スライム系のモンスター');
+    expect(r).toContain('祖父母: しんりゅう側 = しんりゅう・ゾンビ系／スライム系側 = スライム系・？？？系');
+    expect(r).toContain('HP1728');
+    // 4体配合のレシピのまま作った1体目は、補足として別の数字を出す
+    expect(r).toMatch(/補足: レシピ（スノードラゴン × グレイナル と 竜神王 × ほうおう）から直接作った1体目なら → 能力: HP1641/);
+  });
+
+  it('レシピから直接作るほうが上がるモンスターは、そちらを出す', async () => {
+    const r = (await call('evaluate_party', { members: [{ monster: '聖鳥エルロ', size: 'S', raise_main: 'speed' }] })).text;
+    expect(r).toContain('両親: 神獣カシャル（自然系） × にじくじゃく（自然系）（レシピのとおり）');
+    expect(r).toContain('祖父母: 神獣カシャル側 = 神獣カシャル・スライム系／にじくじゃく側 = にじくじゃく・スライム系');
+    expect(r).toMatch(/作り直す形（聖鳥エルロ × もう1体）だと → 能力: .*素早さ671/);
+  });
+
+  it('実際の親・祖父母を指定して計算でき、作れないつながりは注意を出す', async () => {
+    const skuldon = { monster: 'スカルドン', size: 'L', nature: 'がんばりや', skills: ['HPアップ3', 'HPアップ4'] };
+    const mine = await call('evaluate_party', {
+      members: [{ ...skuldon, lineage: { parents: ['スカルドン', 'はくりゅうおう'], grands: ['スカルドン', 'メタルキング', 'はくりゅうおう', 'ぴぴぼう'] } }],
+    });
+    expect(mine.text).toContain('HP2140');
+    expect(mine.text).toContain('系統（指定した系図）: 両親 = スカルドン（ゾンビ系） × はくりゅうおう（ドラゴン系）');
+    expect(mine.text).not.toContain('注意');
+    const bad = await call('evaluate_party', {
+      members: [{ monster: 'しんりゅう', size: 'S', lineage: { parents: ['しんりゅう', 'スライム系'], grands: ['しんりゅう', 'スライム', '？？？系', 'ゾンビ'] } }],
+    });
+    expect(bad.text).toContain('注意: 親2「スライム系」は、「？？？系 × ゾンビ系」からは作れない');
+    expect((await call('evaluate_party', { members: [{ ...skuldon, lineage: { parents: ['スカルドソ', null], grands: [null, null, null, null] } }] })).error).toBe(true);
+    // 指定した系図は、構築シートのリンクにも残る
+    const link = (await call('make_sheet_link', { members: [{ ...skuldon, lineage: { parents: ['スカルドン', 'ドラゴン系'], grands: [null, null, null, null] } }] })).text;
+    const back = await decodeShare(link.split('#s=')[1], dict);
+    expect(back?.members[0].raise.lineage).toEqual({ parents: ['スカルドン', 'dragon'], grands: ['', '', '', ''] });
+  });
+
   it('長すぎる入力は受け付けない', async () => {
     expect((await call('search', { query: 'あ'.repeat(500) })).error).toBe(true);
   });
