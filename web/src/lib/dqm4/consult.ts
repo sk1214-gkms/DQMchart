@@ -4,8 +4,8 @@ import { STAT_KEYS, STAT_LABEL, usableTraits } from './build';
 import type { BuildMember, BuildSheet } from './build';
 import { FAMILY_LABEL } from './dictionary';
 import type { Dq4Dictionary } from './dictionary';
-import { PLUS_MAX, lineagePlans } from './lineage';
-import { accessoryName, memberResist, memberStats, skillBonus } from './member';
+import { PLUS_MAX, planLines, recipeLines } from './lineage';
+import { accessoryName, bestLineage, memberResist, memberStats, skillBonus, slotLabel } from './member';
 import { PIORA_RATE, RANGE_PRESETS, firstChance } from './turn-order';
 
 const RANGE = RANGE_PRESETS[0].range;
@@ -17,6 +17,8 @@ export const RULES = `■ 仕様（攻略サイトの検証）
 - 「○○ガード大」は＋25、「ガード小」は＋10。相手の「ブレイク大」は−25、「ブレイク小」「全ガードブレイク」は−10
 - 身代わりを無視できるのは、心眼・必中拳・次元の嵐
 - ピオラは素早さ${PIORA_RATE}倍（重ねがけはできない）
+- 系統ボーナスは両親2体と祖父母4体の系統で決まる。親の系統は親にしたモンスター自身の系統、祖父母はその親を作ったときの両親の系統
+- 配合で生まれる子の候補には親と同じモンスターが入る。特殊配合・4体配合でしか作れないモンスターも「本人 × 別のモンスター」で作り直せば、親と祖父母の系統を選び直せる。親の系統と、その親の祖父母2体は、作れる組み合わせでなければならない（？？？系×ゾンビ系からスライム系は生まれない）
 
 ■ 仕様（実戦で見たもの）
 - 休みを受けると、身代わりは消える
@@ -31,13 +33,23 @@ function memberText(dict: Dq4Dictionary, m: BuildMember): string {
   const monster = dict.monsters.get(m.monster)!;
   const stats = memberStats(dict, m);
   const { main, sub, nature } = m.raise;
-  const plan = main ? lineagePlans(monster.fam, main, sub)[0] : null;
+  const best = m.raise.lineage ? null : bestLineage(dict, m.monster, main, sub);
+  const given = m.raise.lineage && {
+    p: m.raise.lineage.parents.map((x) => slotLabel(dict, x)),
+    g: m.raise.lineage.grands.map((x) => slotLabel(dict, x)),
+  };
+  const lineageText = given
+    ? [`系統（実際の系図）: 両親 ${given.p.join(' × ')}／祖父母 ${given.p[0]}側 ${given.g[0]}・${given.g[1]}、${given.p[1]}側 ${given.g[2]}・${given.g[3]}`]
+    : best
+      ? ['系統:', ...(best.kind === 'recipe' ? recipeLines(m.monster, best.recipe) : planLines(m.monster, monster.fam, best.plan)).map((x) => `- ${x}`)]
+      : [];
   const resist = memberResist(dict, m).filter((r) => r.value !== 0);
   const lines = [
     `【${m.monster}】${m.size}サイズ・${FAMILY_LABEL[monster.fam]}・${monster.rank}ランク・＋${PLUS_MAX[monster.rank] ?? 0}`,
     m.role && `役割: ${m.role}`,
     `能力: ${STAT_KEYS.map((k, i) => `${STAT_LABEL[k]}${stats[i]}`).join(' ')}`,
-    `性格: ${nature}${plan ? `／系統: ${FAMILY_LABEL[plan.partner]}と配合（祖父母の空きに${plan.free.map((f) => FAMILY_LABEL[f]).join('・')}）` : ''}`,
+    `性格: ${nature}`,
+    ...lineageText,
     `アクセサリー: ${m.acc ? `${accessoryName(m.acc)}${m.acc.traits.length > 0 ? `（${m.acc.traits.join('、')}）` : ''}` : 'なし'}`,
     `耐性（書いていないものは0）: ${resist.map((r) => `${r.key}${r.value}`).join(' ') || 'すべて0'}`,
     '特性:',

@@ -4,12 +4,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { MAX_SKILLS, PARTY_SLOTS, STAT_KEYS, STAT_LABEL, skillSource, slotsOf } from './build';
-import type { BuildMember, BuildSheet } from './build';
+import type { BuildLineage, BuildMember, BuildSheet } from './build';
 import { RULES } from './consult';
 import { FAMILY_LABEL, FAMILY_ORDER, KIND_LABEL, RANK_ORDER, search, skillsByMoves, traitWhen, unpackResist } from './dictionary';
 import type { Dq4Dictionary } from './dictionary';
-import { NATURES, PLUS_MAX, lineagePlans } from './lineage';
-import { accessoryName, accessoryTakesTraits, memberResist, memberStats, skillBonus } from './member';
+import { NATURES, PLUS_MAX, planLines, recipeLines } from './lineage';
+import { accessoryName, accessoryTakesTraits, bestLineage, lineageProblems, memberResist, memberStats, skillBonus, slotLabel } from './member';
 import { encodeShare } from './share';
 import { PIORA_RATE, RANGE_PRESETS, firstChance } from './turn-order';
 import { RESIST_KEYS } from './types';
@@ -34,7 +34,21 @@ const raiseShape = {
     })
     .nullish(),
 };
-const memberShape = z.strictObject({ monster: name, size: z.enum(['S', 'L']), ...raiseShape, role: z.string().max(200).optional().describe('構築シートに書く役割') });
+const slot = z.string().max(40).nullable().describe('モンスターの名前か系統（「スライム系」「？？？系」など）。分からない・空きは null');
+const lineageShape = z
+  .strictObject({
+    parents: z.array(slot).length(2).describe('両親2体'),
+    grands: z.array(slot).length(4).describe('祖父母4体。親1の親2体、親2の親2体の順'),
+  })
+  .nullish()
+  .describe('実際に使った（使う予定の）親と祖父母。指定すると、raise_main・raise_sub の提案ではなく、この系図で系統ボーナスを計算する');
+const memberShape = z.strictObject({
+  monster: name,
+  size: z.enum(['S', 'L']),
+  ...raiseShape,
+  lineage: lineageShape,
+  role: z.string().max(200).optional().describe('構築シートに書く役割'),
+});
 const rivalShape = z.strictObject({ name: z.string().max(30), speed: z.number().int().min(1).max(9999) });
 
 /** 名前が間違っていたときに返す。近い名前を添えて、AI が自分で直せるようにする */
@@ -48,10 +62,31 @@ function must<T>(map: Map<string, T>, kind: Dq4Kind, value: string, dict: Dq4Dic
 }
 
 type RaiseInput = z.infer<z.ZodObject<typeof raiseShape>>;
+type LineageInput = z.infer<typeof lineageShape>;
 
-function toMember(dict: Dq4Dictionary, monster: string, size: 'S' | 'L', r: RaiseInput, role?: string): BuildMember {
+/** 系統の書き方のゆれ（「スライム系」「スライム」「slime」「???」）を系統 ID にする */
+const FAMILY_ALIASES = new Map<string, string>(
+  FAMILY_ORDER.flatMap((id) => {
+    const l = FAMILY_LABEL[id];
+    return [l, l.replace(/系$/, ''), id, ...(id === 'unknown' ? ['???系', '???', '？？？'] : [])].map((k) => [k, id] as [string, string]);
+  }),
+);
+
+function toLineage(dict: Dq4Dictionary, l: LineageInput): BuildLineage | undefined {
+  if (!l) return undefined;
+  const one = (x: string | null) => {
+    const v = x?.trim() ?? '';
+    if (!v) return '';
+    return FAMILY_ALIASES.get(v) ?? (must(dict.monsters, 'monster', v, dict), v);
+  };
+  const lineage = { parents: l.parents.map(one), grands: l.grands.map(one) } as BuildLineage;
+  return [...lineage.parents, ...lineage.grands].some(Boolean) ? lineage : undefined;
+}
+
+function toMember(dict: Dq4Dictionary, monster: string, size: 'S' | 'L', r: RaiseInput, role?: string, given?: LineageInput): BuildMember {
   must(dict.monsters, 'monster', monster, dict);
   for (const s of r.skills) must(dict.skills, 'skill', s, dict);
+  const lineage = toLineage(dict, given);
   const acc = r.accessory;
   if (acc) {
     const n = new Set(acc.stats).size;
@@ -64,7 +99,7 @@ function toMember(dict: Dq4Dictionary, monster: string, size: 'S' | 'L', r: Rais
     monster,
     size,
     skills: [...new Set(r.skills)],
-    raise: { main: r.raise_main ?? null, sub: r.raise_sub && r.raise_sub !== r.raise_main ? r.raise_sub : null, nature: r.nature },
+    raise: { main: r.raise_main ?? null, sub: r.raise_sub && r.raise_sub !== r.raise_main ? r.raise_sub : null, nature: r.nature, ...(lineage ? { lineage } : {}) },
     ...(acc ? { acc: { kind: acc.kind, stats: STAT_KEYS.filter((k) => acc.stats.includes(k)), traits: [...new Set(acc.traits)], level: acc.level ?? new Set(acc.traits).size } } : {}),
     ...(role ? { role } : {}),
   };
@@ -76,14 +111,46 @@ const actionsOf = (m: Dq4Monster, size: 'S' | 'L') => (m.traits ?? []).filter((t
 /** いつも保証される行動回数 */
 const sureActions = (label: string) => (label.startsWith('2') ? 2 : 1);
 
+/** 系統ボーナスの行: 指定した系図があればそれを、無ければ両親・祖父母の4枠と作る順を出す */
+function lineageLines(dict: Dq4Dictionary, m: BuildMember): string[] {
+  const monster = dict.monsters.get(m.monster)!;
+  const { main, sub, lineage } = m.raise;
+  if (lineage) {
+    const p = lineage.parents.map((x) => slotLabel(dict, x));
+    const g = lineage.grands.map((x) => slotLabel(dict, x));
+    return [
+      `系統（指定した系図）: 両親 = ${p[0]} × ${p[1]}`,
+      `  祖父母: ${p[0]}側 = ${g[0]}・${g[1]}／${p[1]}側 = ${g[2]}・${g[3]}`,
+      ...lineageProblems(dict, m.monster, lineage).map((x) => `  注意: ${x}`),
+    ];
+  }
+  const best = bestLineage(dict, m.monster, main, sub);
+  if (!best) return ['系統: ボーナスなし'];
+  const goal = `${STAT_LABEL[main!]}${sub ? `→${STAT_LABEL[sub]}` : ''}`;
+  const remake = planLines(m.monster, monster.fam, best.plan).map((x) => `  ${x}`);
+  if (best.kind === 'recipe') {
+    return [
+      `系統（${goal}がいちばん上がる組み方。この${m.monster}は、レシピから直接作った1体目のほうが上がる）:`,
+      ...recipeLines(m.monster, best.recipe).map((x) => `  ${x}`),
+      `  作り直す形（${m.monster} × もう1体）だと → 能力: ${statsText(memberStats(dict, m, best.plan.points))}`,
+      ...remake.map((x) => `  ${x}`),
+    ];
+  }
+  return [
+    `系統（${goal}がいちばん上がる組み方）:`,
+    ...remake,
+    ...(best.recipe ? [`  補足: レシピ（${best.recipe.recipe}）から直接作った1体目なら → 能力: ${statsText(memberStats(dict, m, best.recipe.points))}`] : []),
+  ];
+}
+
 function memberLines(dict: Dq4Dictionary, m: BuildMember): string[] {
   const monster = dict.monsters.get(m.monster)!;
-  const plan = m.raise.main ? lineagePlans(monster.fam, m.raise.main, m.raise.sub)[0] : null;
   return [
     `【${m.monster}】${m.size}・${FAMILY_LABEL[monster.fam]}・${monster.rank}ランク・＋${PLUS_MAX[monster.rank] ?? 0}・${actionsOf(monster, m.size)}`,
-    `能力: ${statsText(memberStats(dict, m))}`,
+    `能力: ${statsText(memberStats(dict, m))}（種で上限まで上げた値）`,
     `耐性: ${resistText(memberResist(dict, m))}`,
-    `性格: ${m.raise.nature}${plan ? ` / 系統: ${FAMILY_LABEL[plan.partner]}と配合、祖父母の空きに${plan.free.map((f) => FAMILY_LABEL[f]).join('・')}` : ' / 系統ボーナスなし'}`,
+    `性格: ${m.raise.nature}`,
+    ...lineageLines(dict, m),
     ...(m.acc ? [`アクセサリー: ${accessoryName(m.acc)}（${m.acc.traits.join('、') || '特性なし'}）`] : []),
   ];
 }
@@ -288,7 +355,7 @@ ${RULES}`,
 
   const partyShape = { members: z.array(memberShape).min(1).max(PARTY_SLOTS), rivals: z.array(rivalShape).max(6).default([]).describe('行動順を比べる相手') };
   const party = (members: z.infer<typeof memberShape>[]) => {
-    const out = members.map((m) => toMember(dict, m.monster, m.size, m, m.role));
+    const out = members.map((m) => toMember(dict, m.monster, m.size, m, m.role, m.lineage));
     if (new Set(out.map((m) => m.monster)).size !== out.length) throw new NameError('同じモンスターは1体までにしてください。');
     if (slotsOf(out) > PARTY_SLOTS) throw new NameError(`枠が足りません（S は1枠、L は2枠で、全部で${PARTY_SLOTS}枠）。`);
     return out;

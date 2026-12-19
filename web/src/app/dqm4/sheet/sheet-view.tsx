@@ -5,8 +5,8 @@ import { STAT_KEYS, STAT_LABEL, usableTraits } from '@/lib/dqm4/build';
 import type { BuildMember, BuildSheet } from '@/lib/dqm4/build';
 import { FAMILY_LABEL } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
-import { PLUS_MAX, lineagePlans } from '@/lib/dqm4/lineage';
-import { accessoryName, memberResist, memberStats, skillBonus } from '@/lib/dqm4/member';
+import { PLUS_MAX } from '@/lib/dqm4/lineage';
+import { accessoryName, bestLineage, memberResist, memberStats, skillBonus, slotLabel } from '@/lib/dqm4/member';
 import { RANGE_PRESETS, firstChance } from '@/lib/dqm4/turn-order';
 
 const RANGE = RANGE_PRESETS[0].range;
@@ -22,17 +22,33 @@ function Card({ dict, member }: { dict: Dq4Dictionary; member: BuildMember }) {
   const monster = dict.monsters.get(member.monster)!;
   const stats = memberStats(dict, member);
   const { main, sub, nature } = member.raise;
-  const plan = main ? lineagePlans(monster.fam, main, sub)[0] : null;
+  const best = member.raise.lineage ? null : bestLineage(dict, member.monster, main, sub);
+  // 両親と祖父母の4枠（親1の親2体・親2の親2体）
+  const tree = member.raise.lineage
+    ? { parents: member.raise.lineage.parents.map((x) => slotLabel(dict, x)), grands: member.raise.lineage.grands.map((x) => slotLabel(dict, x)) }
+    : best?.kind === 'recipe'
+      ? best.recipe.names
+      : best
+        ? {
+            parents: [member.monster, FAMILY_LABEL[best.plan.partner]],
+            grands: [member.monster, FAMILY_LABEL[best.plan.free[0]], FAMILY_LABEL[best.plan.partner], FAMILY_LABEL[best.plan.free[1]]],
+          }
+        : null;
   const resist = memberResist(dict, member);
   const weak = resist.filter((r) => r.value < 0).map((r) => r.key);
   const rows: [string, React.ReactNode][] = [
     ['性格', <b key="n">{nature}</b>],
     [
       '系統',
-      plan ? (
+      tree ? (
         <span key="f">
-          {member.monster} × <b>{FAMILY_LABEL[plan.partner]}</b>
-          <span className="block text-xs">祖父母の空き2枠に {plan.free.map((f) => FAMILY_LABEL[f]).join('・')}</span>
+          {tree.parents[0]} × <b>{tree.parents[1]}</b>
+          <span className="block text-xs">
+            {tree.parents[0]}の親: {tree.grands[0]}・{tree.grands[1]}
+          </span>
+          <span className="block text-xs">
+            {tree.parents[1]}の親: {tree.grands[2]}・{tree.grands[3]}
+          </span>
         </span>
       ) : (
         '未定'
