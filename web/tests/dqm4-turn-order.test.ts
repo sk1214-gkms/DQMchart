@@ -12,6 +12,7 @@ import {
 
 const wide = { min: 0.75, max: 1.5 };
 const narrow = { min: 0.75, max: 1.25 };
+const measured = { min: 1, max: 1.25 };
 
 /** 倍率を細かく総当たりして数えた確率（式とは別の数え方） */
 function byCounting(a: number, b: number, { min, max }: { min: number; max: number }): number {
@@ -30,8 +31,14 @@ describe('必ず先に動けるか', () => {
     expect(slowestLimit(801, wide)).toBe(400);
   });
 
-  it('0.75〜1.25倍（画面の初期値）なら、相手の約1.67倍を超える素早さが要る', () => {
-    expect(RANGE_PRESETS[0].range).toEqual(narrow);
+  it('1〜1.25倍（画面の初期値）なら、相手の1.25倍を超える素早さが要る', () => {
+    expect(RANGE_PRESETS[0].range).toEqual(measured);
+    expect(speedToAlways(400, measured)).toBe(501);
+    expect(alwaysFirst(500, 400, measured)).toBe(false);
+    expect(alwaysFirst(501, 400, measured)).toBe(true);
+  });
+
+  it('0.75〜1.25倍なら、相手の約1.67倍を超える素早さが要る', () => {
     expect(speedToAlways(300, narrow)).toBe(501);
     expect(alwaysFirst(500, 300, narrow)).toBe(false);
     expect(alwaysFirst(501, 300, narrow)).toBe(true);
@@ -94,5 +101,29 @@ describe('実戦の行動順から幅を絞る', () => {
     expect(fitsObservations(narrow, seen)).toBe(false);
     expect(fitsObservations(wide, seen)).toBe(true);
     expect(fitsObservations(narrow, [])).toBe(true);
+  });
+});
+
+describe('実測の先行率', () => {
+  // 素早さ1280・1200・1197・1117 のモンスターどうしで、左が先に動いた割合（実戦で数えたもの）
+  const table: [number, number, number][] = [
+    [1280, 1200, 0.75],
+    [1280, 1197, 0.76],
+    [1280, 1117, 0.92],
+    [1200, 1197, 0.51],
+    [1200, 1117, 0.77],
+    [1197, 1117, 0.76],
+  ];
+
+  it('初期値の幅（比1.25）は、どの組でも実測と2ポイント以内で合う', () => {
+    for (const [a, b, seen] of table) expect(Math.abs(firstChance(a, b, RANGE_PRESETS[0].range) - seen), `${a} と ${b}`).toBeLessThan(0.02);
+  });
+
+  it('0.75〜1.25倍では、先行率が実測より10ポイント以上低く出る組がある', () => {
+    expect(table.some(([a, b, seen]) => seen - firstChance(a, b, narrow) > 0.1)).toBe(true);
+  });
+
+  it('先行率は幅の比だけで決まる（1〜1.25倍と0.8〜1倍は同じ）', () => {
+    for (const [a, b] of table) expect(firstChance(a, b, measured)).toBeCloseTo(firstChance(a, b, { min: 0.8, max: 1 }), 10);
   });
 });
