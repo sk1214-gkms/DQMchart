@@ -1,8 +1,11 @@
 'use client';
-// DQM4 じてんの検索結果と、種類ごとの一覧。
-// 行には「押さなくても答えが分かる」ことを1行で出す（特技なら覚えるスキルと pt、特性なら効果）。
-import { useId, useState } from 'react';
-import { FamilyMark } from '@/components/MonsterBadges';
+// DQM4 じてんの一覧と検索結果。攻略本のデータページと同じ「見出し帯＋表」で出す。
+// 行には押さなくても答えが分かる中身を出し、幅の広い画面では列を増やす（能力・持っているモンスターなど）。
+// モンスターは系統の色の帯で区切り、端のツメ（索引）で系統へ飛べる。
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { FamilyIcon } from '@/components/FamilyIcon';
+import { FamilyMark, bandStyle } from '@/components/MonsterBadges';
 import { FAMILY_LABEL, KIND_LABEL, traitHoldersBySize } from '@/lib/dqm4/dictionary';
 import type { Dq4Dictionary } from '@/lib/dqm4/dictionary';
 import type { Dq4Kind } from '@/lib/dqm4/types';
@@ -18,111 +21,131 @@ export interface EntryRef {
 
 export const entryKey = (e: EntryRef) => `${e.kind}:${e.name}`;
 
-/** 行の左の小さな印（モンスターは系統のアイコン。特技・特性はどちらも「特」で始まるので別の字にする） */
-const KIND_MARK: Record<Dq4Kind, string> = { monster: 'モ', skill: 'ス', move: '技', trait: '性' };
+/** 列の幅（スマホ／PC）。compact は、PC で右に中身を出しているときの細い一覧 */
+const GRID: Record<Dq4Kind, string> = {
+  monster:
+    'grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,6.5rem)_1.25rem_1.25rem] lg:grid-cols-[1.75rem_minmax(0,15rem)_minmax(0,1fr)_3rem_3rem_repeat(6,3.5rem)_4rem]',
+  skill: 'grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_4rem_minmax(0,18rem)]',
+  move: 'grid-cols-[minmax(0,1fr)_2.25rem_4.25rem_2.25rem_2.5rem] lg:grid-cols-[minmax(0,14rem)_3rem_5rem_3rem_4rem_minmax(0,1fr)]',
+  trait: 'grid-cols-[minmax(0,8.5rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_4.5rem_4.5rem_5rem]',
+};
+const COMPACT = 'grid-cols-[1.75rem_minmax(0,1fr)_auto]';
 
-/** 行の2行目（種類ごとの主な中身） */
-function describe(dict: Dq4Dictionary, { kind, name }: EntryRef): { meta: string; sub?: string; fam?: string } {
-  if (kind === 'monster') {
-    const m = dict.monsters.get(name);
-    if (!m) return { meta: '' };
-    return {
-      meta: `${m.rank}ランク・${FAMILY_LABEL[m.fam] ?? ''}・${m.size}`,
-      sub: m.skill ? `スキル：${m.skill}` : undefined,
-      fam: m.fam,
-    };
-  }
-  if (kind === 'skill') {
-    const s = dict.skills.get(name);
-    if (!s) return { meta: '' };
-    const moves = (s.stages ?? []).filter((st) => st.type === 'move').map((st) => st.name);
-    return {
-      meta: [s.cat, s.max && `最大${s.max}pt`, s.shou && '証で覚える'].filter(Boolean).join('・'),
-      sub: moves.length > 0 ? moves.slice(0, 5).join('・') + (moves.length > 5 ? '…' : '') : undefined,
-    };
-  }
-  if (kind === 'move') {
-    const m = dict.moves.get(name);
-    if (!m) return { meta: '' };
-    const uses = dict.moveSkills.get(name) ?? [];
-    return {
-      meta: [m.cat, `MP${m.mp}`, m.target, m.el, m.power].filter(Boolean).join('・'),
-      sub:
-        uses.length > 0
-          ? `覚える：${uses
-              .slice(0, 3)
-              .map((u) => `${u.skill.name} ${u.pt}pt`)
-              .join('・')}${uses.length > 3 ? ` ほか${uses.length - 3}` : ''}`
-          : undefined,
-    };
-  }
-  const t = dict.traits.get(name);
-  if (!t) return { meta: '' };
-  const { both, largeOnly } = traitHoldersBySize(dict, name);
-  return {
-    meta: [
-      t.cat,
-      both.length > 0 && `S・L ${both.length}体`,
-      largeOnly.length > 0 && `L だけ ${largeOnly.length}体`,
-      t.acc && 'アクセサリー可',
-    ]
-      .filter(Boolean)
-      .join('・'),
-    sub: t.sum,
+const PC = 'hidden lg:block';
+const num = (n: number) => n.toLocaleString('ja-JP');
+
+/** 表の頭。読み上げでは、行の中の言葉で足りるので出さない */
+function Head({ kind }: { kind: Dq4Kind }) {
+  const cells: Record<Dq4Kind, [string, string?][]> = {
+    monster: [['No.', 'text-right'], ['名前'], ['スキル'], ['位', 'text-center'], ['型', 'text-center'], ...['HP', 'MP', '攻撃', '守備', '素早さ', '賢さ', '合計'].map((t): [string, string] => [t, `${PC} text-right`])],
+    skill: [['スキル'], ['覚える特技'], ['最大', `${PC} text-right`], ['持っているモンスター', PC]],
+    move: [['特技'], ['MP', 'text-right'], ['対象'], ['属性'], ['威力'], ['覚えるスキル', PC]],
+    trait: [['特性'], ['効果'], ['S・L', `${PC} text-right`], ['Lのみ', `${PC} text-right`], ['アクセ', `${PC} text-center`]],
   };
+  return (
+    <div aria-hidden className={`grid gap-x-2 border-b-2 border-[var(--foreground)] pb-1 text-xs text-[var(--muted)] ${GRID[kind]}`}>
+      {cells[kind].map(([t, c], i) => (
+        <span key={i} className={c}>
+          {t}
+        </span>
+      ))}
+    </div>
+  );
 }
 
-export function ResultList({
-  dict,
-  items,
-  go,
-  activeKey,
-  showKind = true,
-}: {
-  dict: Dq4Dictionary;
-  items: EntryRef[];
-  go: Go;
-  activeKey?: string;
-  showKind?: boolean;
-}) {
+const names = (list: { name: string }[], max: number) =>
+  list.slice(0, max).map((m) => m.name).join('、') + (list.length > max ? ` ほか${list.length - max}` : '');
+
+/** inBand: 系統の帯の下に並べるとき。系統は帯で分かるので、アイコンの代わりに図鑑の番号を出す */
+function cellsOf(dict: Dq4Dictionary, { kind, name, score }: EntryRef, compact: boolean, inBand: boolean): ReactNode {
+  const title = <span className="font-bold leading-snug">{name}</span>;
+  if (kind === 'monster') {
+    const m = dict.monsters.get(name)!;
+    const v = Object.values(m.cap);
+    return (
+      <>
+        {inBand ? <span className="text-right text-xs tabular-nums text-[var(--muted)]">{m.no}</span> : <FamilyMark familyId={m.fam} size="sm" label={FAMILY_LABEL[m.fam]} />}
+        {title}
+        {!compact && <span className="text-xs leading-snug">{m.skill}</span>}
+        <span className="text-center text-sm">
+          {m.rank}
+          <span className="sr-only">ランク</span>
+        </span>
+        {!compact && (
+          <>
+            <span className="text-center text-sm">
+              {m.size}
+              <span className="sr-only">サイズ</span>
+            </span>
+            {[...v, v.reduce((a, b) => a + b, 0)].map((n, i) => (
+              <span key={i} aria-hidden className={`${PC} text-right text-sm tabular-nums ${i === 6 ? 'font-bold' : ''}`}>
+                {num(n)}
+              </span>
+            ))}
+          </>
+        )}
+      </>
+    );
+  }
+  if (compact) return <span className="col-span-3">{title}</span>;
+  if (kind === 'skill') {
+    const s = dict.skills.get(name)!;
+    const moves = (s.stages ?? []).filter((st) => st.type === 'move').map((st) => st.name);
+    return (
+      <>
+        {title}
+        <span className="line-clamp-2 text-xs leading-snug">{moves.join('、') || '確認中'}</span>
+        <span className={`${PC} text-right text-sm tabular-nums`}>{s.max && `${s.max}pt`}</span>
+        <span className={`${PC} truncate text-xs`}>{names(dict.skillMonsters.get(name) ?? [], 2) || (s.shou ? '証' : '進化')}</span>
+      </>
+    );
+  }
+  if (kind === 'move') {
+    const m = dict.moves.get(name)!;
+    const uses = dict.moveSkills.get(name) ?? [];
+    // 効果の説明で見つかったものは、なぜ出たか分かるよう説明を出す
+    const sub = score === 3 ? m.sum : uses.slice(0, 3).map((u) => `${u.skill.name} ${u.pt}pt`).join('、') + (uses.length > 3 ? ` ほか${uses.length - 3}` : '');
+    return (
+      <>
+        {title}
+        <span className="text-right text-sm tabular-nums">{m.mp?.startsWith('全') ? '全部' : m.mp}</span>
+        <span className="text-xs">{m.target?.replace(/（.*）/, '')}</span>
+        <span className="text-xs">{m.el}</span>
+        <span className="text-xs">{m.power}</span>
+        <span className="col-span-full line-clamp-2 text-xs text-[var(--muted)] lg:col-span-1">{sub}</span>
+      </>
+    );
+  }
+  const t = dict.traits.get(name)!;
+  const { both, largeOnly } = traitHoldersBySize(dict, name);
   return (
-    <ul className="flex flex-col">
+    <>
+      {title}
+      <span className="line-clamp-2 text-xs leading-snug">{t.sum}</span>
+      <span className={`${PC} text-right text-sm tabular-nums`}>{both.length > 0 ? `${both.length}体` : '―'}</span>
+      <span className={`${PC} text-right text-sm tabular-nums`}>{largeOnly.length > 0 ? `${largeOnly.length}体` : '―'}</span>
+      <span className={`${PC} text-center text-sm`}>{t.acc ? '可' : '―'}</span>
+    </>
+  );
+}
+
+function Rows({ dict, items, go, activeKey, compact, inBand = false }: { dict: Dq4Dictionary; items: EntryRef[]; go: Go; activeKey?: string; compact: boolean; inBand?: boolean }) {
+  return (
+    <ul>
       {items.map((e) => {
-        const d = describe(dict, e);
-        // 効果の説明で見つかったものは、なぜ出たか分かるよう2行目に説明を出す
-        if (e.score === 3) d.sub = (e.kind === 'move' ? dict.moves.get(e.name)?.sum : dict.traits.get(e.name)?.sum) ?? d.sub;
         const active = entryKey(e) === activeKey;
         return (
-          <li key={entryKey(e)} className="[contain-intrinsic-size:auto_64px] [content-visibility:auto]">
+          <li key={entryKey(e)} className="border-b border-[var(--border)] [contain-intrinsic-size:auto_44px] [content-visibility:auto]">
             <EntryLink
               kind={e.kind}
               name={e.name}
               go={go}
-              className={`flex items-start gap-2.5 rounded-lg px-2 py-2.5 transition-colors hover:bg-[var(--surface-hover)] ${
-                active ? 'bg-[var(--surface-selected)]' : ''
+              current={active}
+              className={`grid min-h-11 items-center gap-x-2 gap-y-0.5 py-1.5 ${compact ? COMPACT : GRID[e.kind]} ${
+                active ? 'bg-[var(--surface-selected)]' : 'hover:bg-[var(--surface-hover)]'
               }`}
             >
-              {d.fam ? (
-                <FamilyMark familyId={d.fam} size="sm" label={FAMILY_LABEL[d.fam]} />
-              ) : (
-                <span
-                  aria-hidden
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[var(--surface-selected)] text-[0.65rem] font-bold text-[var(--action)]"
-                >
-                  {KIND_MARK[e.kind]}
-                </span>
-              )}
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-semibold text-[var(--foreground)]" aria-current={active ? 'true' : undefined}>
-                    {e.name}
-                  </span>
-                  {showKind && <span className="text-xs text-[var(--muted)]">{KIND_LABEL[e.kind]}</span>}
-                  <span className="sr-only">。</span>
-                  <span className="text-xs text-[var(--muted)]">{d.meta}</span>
-                </span>
-                {d.sub && <span className="line-clamp-2 text-xs text-[var(--muted)]">{d.sub}</span>}
-              </span>
+              {cellsOf(dict, e, compact, inBand)}
             </EntryLink>
           </li>
         );
@@ -131,45 +154,96 @@ export function ResultList({
   );
 }
 
-/** 種類ごとの一覧（検索欄が空のとき）。分類で絞り込める */
-export function Browse({ dict, kind, go, activeKey }: { dict: Dq4Dictionary; kind: Dq4Kind; go: Go; activeKey?: string }) {
-  const [cat, setCat] = useState<string | null>(null);
+const KINDS: Dq4Kind[] = ['monster', 'skill', 'move', 'trait'];
+
+/** 検索結果。種類ごとに表を分け、いちばん合うものがある種類を先に出す */
+export function ResultList({ dict, items, go, activeKey, compact = false }: { dict: Dq4Dictionary; items: EntryRef[]; go: Go; activeKey?: string; compact?: boolean }) {
+  const groups = KINDS.map((k) => [k, items.filter((x) => x.kind === k)] as const)
+    .filter(([, list]) => list.length > 0)
+    .sort(([, a], [, b]) => items.indexOf(a[0]) - items.indexOf(b[0]));
+  return (
+    <div className="flex flex-col gap-5">
+      {groups.map(([k, list]) => (
+        <section key={k} aria-label={KIND_LABEL[k]}>
+          <h2 className="band">
+            {KIND_LABEL[k]}
+            <span className="font-normal tabular-nums">{list.length}</span>
+          </h2>
+          <Rows dict={dict} items={list} go={go} activeKey={activeKey} compact={compact} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** 種類ごとの一覧（検索欄が空のとき）。モンスターは系統、ほかは分類の帯で区切る */
+export function Browse({ dict, kind, go, activeKey, compact = false }: { dict: Dq4Dictionary; kind: Dq4Kind; go: Go; activeKey?: string; compact?: boolean }) {
+  const [cat, setCat] = useState('');
   // 特性の一覧だけ: アクセサリーに付けられるものに絞る
   const [accOnly, setAccOnly] = useState(false);
-  const labelId = useId();
   const all: { name: string; cat: string }[] =
     kind === 'monster'
-      ? dict.data.monsters.map((m) => ({ name: m.name, cat: FAMILY_LABEL[m.fam] ?? '' }))
+      ? dict.data.monsters.map((m) => ({ name: m.name, cat: m.fam }))
       : kind === 'skill'
-        ? dict.data.skills.map((s) => ({ name: s.name, cat: s.cat }))
+        ? dict.data.skills
         : kind === 'move'
-          ? dict.data.moves.map((m) => ({ name: m.name, cat: m.cat }))
-          : dict.data.traits.map((t) => ({ name: t.name, cat: t.cat }));
-  const cats = [...new Set(all.map((x) => x.cat).filter(Boolean))];
-  const shown = all.filter((x) => (!cat || x.cat === cat) && (kind !== 'trait' || !accOnly || dict.traits.get(x.name)?.acc));
+          ? dict.data.moves
+          : dict.data.traits.filter((t) => !accOnly || t.acc);
+  const groups = new Map<string, EntryRef[]>();
+  for (const x of all) groups.set(x.cat, [...(groups.get(x.cat) ?? []), { kind, name: x.name }]);
+  const monster = kind === 'monster';
+  // 細い一覧を出したとき（PC で中身を開いたとき）は、いま見ている行が見える位置から始める
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = compact ? rootRef.current?.querySelector<HTMLElement>('[aria-current="true"]') : null;
+    const box = rootRef.current?.parentElement;
+    if (!row || !box) return;
+    box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+  }, [compact]);
+  const shown = [...groups].filter(([c]) => !cat || c === cat);
   return (
-    <div className="flex flex-col gap-2">
-      {/* 上の種類のボタンと見分けられるよう、「分類」と見える見出しを付ける */}
-      <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-        <span id={labelId} className="mr-1 text-xs font-semibold text-[var(--muted)]">
-          <span className="sr-only">{KIND_LABEL[kind]}の</span>分類
-        </span>
-        <button type="button" className="chip-toggle" aria-pressed={cat === null} onClick={() => setCat(null)}>
-          すべて
-        </button>
-        {cats.map((c) => (
-          <button key={c} type="button" className="chip-toggle" aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>
-            {c}
-          </button>
+    <div ref={rootRef} className="flex flex-col gap-3">
+      {monster ? (
+        <nav aria-label="系統へ飛ぶ" className={`tsume ${compact ? '' : 'tsume-wide'}`}>
+          {[...groups.keys()].map((f) => (
+            <button key={f} type="button" aria-label={FAMILY_LABEL[f]} style={bandStyle(f)} onClick={() => document.getElementById(`group-${f}`)?.scrollIntoView()}>
+              <FamilyIcon familyId={f} className="h-4.5 w-4.5" />
+              <span className="tsume-label">{FAMILY_LABEL[f]}</span>
+            </button>
+          ))}
+        </nav>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <select aria-label="分類" className="field w-auto max-w-full" value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="">すべての分類（{all.length}）</option>
+            {[...groups].map(([c, list]) => (
+              <option key={c} value={c}>
+                {c}（{list.length}）
+              </option>
+            ))}
+          </select>
+          {kind === 'trait' && (
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="h-5 w-5" checked={accOnly} onChange={(e) => setAccOnly(e.target.checked)} />
+              アクセサリーに付けられる
+            </label>
+          )}
+        </div>
+      )}
+      {/* スマホは右端にツメがあるので、その幅だけ空ける */}
+      <div className={monster ? 'max-lg:pr-4' : ''}>
+        {!compact && <Head kind={kind} />}
+        {shown.map(([c, items]) => (
+          <section key={c} id={`group-${c}`} aria-label={monster ? FAMILY_LABEL[c] : c} className="mb-5 lg:scroll-mt-10">
+            <h2 className="band" style={monster ? bandStyle(c) : undefined}>
+              {monster && <FamilyIcon familyId={c} className="h-4 w-4" />}
+              {monster ? FAMILY_LABEL[c] : c}
+              <span className="font-normal tabular-nums">{items.length}</span>
+            </h2>
+            <Rows dict={dict} items={items} go={go} activeKey={activeKey} compact={compact} inBand />
+          </section>
         ))}
       </div>
-      {kind === 'trait' && (
-        <button type="button" className="chip-toggle self-start" aria-pressed={accOnly} onClick={() => setAccOnly(!accOnly)}>
-          アクセサリーに付けられるものだけ
-        </button>
-      )}
-      <p className="text-xs tabular-nums text-[var(--muted)]">{shown.length}件</p>
-      <ResultList dict={dict} items={shown.map((x) => ({ kind, name: x.name }))} go={go} activeKey={activeKey} showKind={false} />
     </div>
   );
 }

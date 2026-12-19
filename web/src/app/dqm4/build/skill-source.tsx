@@ -10,7 +10,7 @@ import type { Go } from '../views';
 function Monsters({ label, list, go }: { label: string; list: Dq4Monster[]; go: Go }) {
   if (list.length === 0) return null;
   const row = (items: Dq4Monster[]) => (
-    <ul className="flex flex-wrap gap-x-1.5 gap-y-2">
+    <ul className="flex flex-wrap gap-x-4">
       {items.map((m) => (
         <li key={m.name}>
           <MonsterChip monster={m} go={go} />
@@ -41,18 +41,18 @@ export function SkillSourceView({ source, go, depth = 0 }: { source: SkillSource
     <div className="flex flex-col gap-3">
       <Link
         href={entryHref('skill', source.skill)}
-        className={`locate-link self-start font-semibold ${depth === 0 ? 'text-base' : 'text-sm'}`}
+        className="self-start text-sm font-bold underline underline-offset-3"
       >
-        {source.skill}
+        {depth === 0 ? '覚える特技' : source.skill}
       </Link>
       {repeated ? (
-        <p className="text-xs text-[var(--muted)]">手に入れ方は上に出ています。</p>
+        <p className="text-xs text-[var(--muted)]">上と同じ</p>
       ) : nothing ? (
-        <p className="text-sm text-[var(--muted)]">手に入れ方は、出典にまだ載っていません。</p>
+        <p className="text-sm text-[var(--muted)]">まだ分かっていません。</p>
       ) : (
         <>
           <Monsters label="はじめから持っている" list={holders} go={go} />
-          <Monsters label="スカウトしたとき2つ目に持っていることがある" list={scouts} go={go} />
+          <Monsters label="スカウトで2つ目に付くことがある" list={scouts} go={go} />
           {ways.length > 0 && (
             <ul className="flex flex-col gap-0.5 text-sm">
               {ways.map((w, i) => (
@@ -69,10 +69,10 @@ export function SkillSourceView({ source, go, depth = 0 }: { source: SkillSource
               <p className="text-xs font-semibold text-[var(--muted)]">
                 進化で作る：
                 {r.from.length === 1
-                  ? '次のスキルを最大まで振った親で配合する'
+                  ? '最大まで振った親で配合'
                   : r.need === r.from.length
-                    ? `次の${r.from.length}つを、どちらも最大まで振った親で配合する`
-                    : `次のうちどれか${r.need ?? '?'}つを、最大まで振った親で配合する`}
+                    ? `${r.from.length}つとも最大まで振った親で配合`
+                    : `どれか${r.need ?? '?'}つを最大まで振った親で配合`}
               </p>
               <ul className="flex flex-col gap-3 border-l-2 border-[var(--border)] pl-3">
                 {r.from.map((f) => (

@@ -1,8 +1,8 @@
 'use client';
 // DQM4 じてん: 特技を複数選んで、それを覚えるスキルを出す部品。
-// 「特技からスキルを探す」（/dqm4/by-moves）と「対戦PTを組む」（/dqm4/build）で使う。
-// - すべて（AND）: 選んだ特技を1つのスキルで全部覚えるもの
-// - どれか（OR）: 1つでも覚えるもの（多く覚える順）
+// 「特技からスキルを探す」（/dqm4/by-moves）で使う。
+// - 全部覚える（AND）: 選んだ特技を1つのスキルで全部覚えるもの
+// - どれか覚える（OR）: 1つでも覚えるもの（多く覚える順）
 import { useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import Link from 'next/link';
@@ -18,29 +18,18 @@ export function MoveFinder({
   selected,
   mode,
   onChange,
-  picked,
-  onPick,
-  pickFull = false,
 }: {
   dict: Dq4Dictionary;
   selected: string[];
   mode: MoveMode;
   onChange: (moves: string[], mode: MoveMode) => void;
-  /** 組み立ての画面で、使うと決めたスキル */
-  picked?: string[];
-  /** 渡すと、結果の行に「このスキルにする」を出す */
-  onPick?: (skill: string) => void;
-  /** これ以上スキルを選べない（3つ決まっている） */
-  pickFull?: boolean;
 }) {
-
   const [input, setInput] = useState('');
   const [cat, setCat] = useState<string | null>(null);
   // スマホで特技を選んだあとは、一覧を畳んで結果をすぐ下に見せる（PC は横に並ぶので畳まない）
   const [listOpen, setListOpen] = useState(false);
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const modeId = useId();
   const catId = useId();
 
   const all = useMemo(() => skillsByMoves(dict, selected, 'and'), [dict, selected]);
@@ -76,14 +65,14 @@ export function MoveFinder({
   };
 
   return (
-    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
       <div className="flex flex-col gap-3">
         {selected.length > 0 && (
           <section aria-label="選んだ特技" className="flex flex-col gap-2">
             <ul className="flex flex-wrap gap-x-1.5 gap-y-2">
               {selected.map((m) => (
                 <li key={m}>
-                  <button type="button" className="btn btn-outline min-h-11 gap-1.5 px-3 text-sm" onClick={() => toggle(m)}>
+                  <button type="button" className="picked" onClick={() => toggle(m)}>
                     {m}
                     <span aria-hidden>×</span>
                     <span className="sr-only">を外す</span>
@@ -100,22 +89,20 @@ export function MoveFinder({
             </ul>
           </section>
         )}
-        <div role="group" aria-labelledby={modeId} className="flex flex-wrap items-center gap-1.5">
-          <span id={modeId} className="sr-only">
-            探し方
-          </span>
-          {(
-            [
-              ['and', 'すべて（AND）', all.length],
-              ['or', 'どれか（OR）', any.length],
-            ] as const
-          ).map(([m, label, n]) => (
-            <button key={m} type="button" className="chip-toggle" aria-pressed={mode === m} onClick={() => update(selected, m)}>
-              {label}
-              {selected.length > 0 && <span className="ml-1 tabular-nums">{n}</span>}
-            </button>
-          ))}
-        </div>
+        {selected.length > 1 && (
+          <div role="group" aria-label="探し方" className="seg self-start">
+            {(
+              [
+                ['and', '全部覚える', all.length],
+                ['or', 'どれか覚える', any.length],
+              ] as const
+            ).map(([m, label, n]) => (
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => update(selected, m)}>
+                {label} <span className="tabular-nums">{n}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-col gap-2">
           <input
@@ -161,7 +148,7 @@ export function MoveFinder({
               <ul
                 aria-label="特技の候補"
                 tabIndex={0}
-                className="flex max-h-64 flex-wrap content-start gap-x-1.5 gap-y-2 overflow-y-auto overscroll-contain rounded-lg border border-[var(--border)] bg-white p-2 lg:max-h-96"
+                className="flex max-h-64 flex-wrap content-start gap-x-1.5 gap-y-2 overflow-y-auto overscroll-contain border border-[var(--border)] bg-white p-2 lg:max-h-96"
               >
                 {choices.map((name) => (
                   <li key={name}>
@@ -187,19 +174,19 @@ export function MoveFinder({
         </div>
       </div>
 
-      <section aria-labelledby="move-finder-result" className="card flex flex-col gap-2">
-        <h3 id="move-finder-result" className="text-base font-bold">
-          {selected.length === 0 ? '覚えるスキル' : mode === 'and' ? 'すべて覚えるスキル' : 'どれか覚えるスキル'}
+      <section aria-labelledby="move-finder-result" className="flex flex-col gap-2">
+        <h3 id="move-finder-result" className="rule-head">
+          {selected.length === 0 ? '覚えるスキル' : selected.length < 2 ? '覚えるスキル' : mode === 'and' ? '全部覚えるスキル' : 'どれか覚えるスキル'}
           {selected.length > 0 && <span className="ml-1 font-normal tabular-nums text-[var(--muted)]">{results.length}件</span>}
         </h3>
         {selected.length === 0 ? (
-          <p className="text-sm text-[var(--muted)]">特技を選ぶと、ここに出ます。2つ以上選ぶと「すべて」「どれか」で結果が変わります。</p>
+          <p className="text-sm text-[var(--muted)]">特技を選んでください。</p>
         ) : results.length === 0 ? (
           <div className="flex flex-col items-start gap-2 text-sm">
-            <p>選んだ{selected.length}つを、1つのスキルで全部覚えるものはありません。</p>
+            <p>全部覚えるスキルはありません。</p>
             {any.length > 0 && (
               <button type="button" className="btn btn-outline text-sm" onClick={() => update(selected, 'or')}>
-                どれか覚えるスキルを見る（{any.length}件・多く覚える順）
+                どれか覚えるスキル（{any.length}件）
               </button>
             )}
           </div>
@@ -210,7 +197,7 @@ export function MoveFinder({
               return (
                 <li key={skill.name} className="flex flex-col gap-1 py-2.5">
                   <span className="flex flex-wrap items-baseline gap-x-2">
-                    <Link href={entryHref('skill', skill.name)} className="locate-link font-semibold">
+                    <Link href={entryHref('skill', skill.name)} className="font-bold hover:underline">
                       {skill.name}
                     </Link>
                     {selected.length > 1 && mode === 'or' && (
@@ -229,23 +216,11 @@ export function MoveFinder({
                   </span>
                   <span className="text-xs text-[var(--muted)]">
                     {holders.length > 0
-                      ? `はじめから持つ：${holders.slice(0, 4).map((m) => m.name).join('・')}${holders.length > 4 ? ` ほか${holders.length - 4}体` : ''}`
+                      ? `${holders.slice(0, 4).map((m) => m.name).join('、')}${holders.length > 4 ? ` ほか${holders.length - 4}体` : ''}`
                       : skill.shou
-                        ? 'はじめから持つモンスターなし（証で覚える）'
-                        : 'はじめから持つモンスターなし（配合・進化で作る）'}
+                        ? '証で覚える'
+                        : '進化で作る'}
                   </span>
-                  {onPick && (
-                    <button
-                      type="button"
-                      className="chip-toggle mt-1 self-start"
-                      aria-pressed={picked?.includes(skill.name) ?? false}
-                      disabled={pickFull && !picked?.includes(skill.name)}
-                      onClick={() => onPick(skill.name)}
-                    >
-                      {picked?.includes(skill.name) ? '決めたスキル' : 'このスキルにする'}
-                      <span className="sr-only">：{skill.name}</span>
-                    </button>
-                  )}
                 </li>
               );
             })}
